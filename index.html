@@ -1,0 +1,399 @@
+﻿<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fb">
+  <title>Find My Place</title>
+  <meta name="description" content="나와 같은 리듬의 서울을 찾는 인터랙티브 프로젝트, Find My Place의 체험과 디자인 과정.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="exhibition.css">
+  <link rel="stylesheet" href="assets/exhibition/illustrations.css">
+  <script src="district-data.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="assets/exhibition/illustrations.js" defer></script>
+  <script src="exhibition.js" defer></script>
+</head>
+<body data-screen="cover">
+  <header class="studio-header" hidden>
+    <button class="studio-brand" type="button" data-step="cover" aria-label="Find My Place 홈">
+      <img src="assets/figma/brand.svg" width="28" height="30" alt="">
+      <span lang="en">FIND MY PLACE</span>
+    </button>
+    <nav class="studio-steps" aria-label="진행 단계">
+      <button type="button" data-step="settings">월세 예산</button>
+      <button type="button" data-step="rhythm">생활 기준</button>
+      <button type="button" data-step="cards">자치구 추천</button>
+      <button type="button" data-step="result">주파수 비교</button>
+    </nav>
+  </header>
+  <main class="stage">
+    <section class="screen cover" id="cover" aria-labelledby="cover-title">
+      <div class="cover-intro">
+        <div class="cover-visual">
+          <picture class="cover-signal">
+            <source media="(prefers-reduced-motion: reduce)" srcset="assets/figma/cover-spectrum.svg#cover-still">
+            <img src="assets/figma/cover-spectrum.svg" width="1440" height="682" alt="" fetchpriority="high">
+          </picture>
+          <h1 class="page-inner" id="cover-title" lang="en"><span>Find</span> <span>My</span> <span>Place</span></h1>
+        </div>
+        <div class="cover-content">
+          <p><strong>나와 같은 리듬의 서울을 찾다.</strong></p>
+          <p>다섯 가지 선호를 조율해 나와 어울리는 자치구를 찾아보세요.</p>
+        </div>
+      </div>
+      <div class="page-actions cover-actions page-inner">
+        <button class="button primary" type="button" data-step="settings" lang="en"><span class="button-label">START</span><span class="button-icon" aria-hidden="true">↗</span></button>
+      </div>
+    </section>
+
+    <section class="screen budget-screen" id="settings" aria-labelledby="settings-title" hidden>
+      <div class="page-inner page-heading">
+        <h1 class="display-title" id="settings-title" lang="en">My Rhythm</h1>
+        <p>다이얼을 돌려 월세 예산으로 리듬 강도를 조절해보세요.</p>
+      </div>
+      <div class="budget-layout page-inner">
+        <div class="budget-wave" aria-hidden="true">
+          <canvas id="budget-wave"></canvas>
+        </div>
+        <div class="budget-dial" id="budget-dial">
+          <img class="dial-track" src="assets/figma/budget-circle-track.svg" width="619" height="542" alt="" draggable="false">
+          <svg class="dial-live" viewBox="0 0 619.429 542" aria-hidden="true">
+            <path class="dial-progress" fill="none" stroke="#131318" stroke-width="3.2" stroke-linecap="round"/>
+          </svg>
+          <div class="dial-plate" aria-hidden="true"></div>
+          <div class="dial-hit" aria-hidden="true"></div>
+          <div class="dial-labels" aria-hidden="true"></div>
+          <div class="budget-readout">
+            <input id="budget" type="text" inputmode="numeric" value="65" maxlength="3" aria-label="월세 예산 (만 원)">
+            <span>만 원 / 월</span>
+          </div>
+          <input class="visually-hidden dial-input" id="budget-range" type="range" min="20" max="200" value="65" aria-label="월세 예산 조절 (만 원)">
+          <img class="dial-thumb" src="assets/figma/budget-circle-thumb.svg" width="31" height="31" alt="" draggable="false">
+        </div>
+      </div>
+      <div class="page-actions budget-actions page-inner">
+        <button class="button back" type="button" data-step="cover" aria-label="표지로"><span class="button-icon" aria-hidden="true">←</span></button>
+        <button class="button primary" type="button" data-step="rhythm" lang="en"><span class="button-label">NEXT</span><span class="button-icon" aria-hidden="true">↗</span></button>
+      </div>
+    </section>
+
+    <section class="screen rhythm" id="rhythm" aria-labelledby="rhythm-title" hidden>
+      <div class="rhythm-layout page-inner">
+        <div class="rhythm-copy">
+          <div class="page-heading">
+            <h1 class="display-title" id="rhythm-title" lang="en">Equalizer</h1>
+          </div>
+          <div class="rhythm-budget"><p>월세 예산</p><strong id="rhythm-budget-value">65</strong><span>만 원 / 월</span></div>
+          <figure class="tone-preview">
+            <div class="tone-art" data-my-tone aria-hidden="true"></div>
+            <figcaption>내 색 미리보기</figcaption>
+          </figure>
+        </div>
+        <div class="weight-controls">
+          <div class="weights" id="weights" role="group" aria-label="생활 요소 비중"></div>
+          <div class="rhythm-wave" aria-hidden="true">
+            <canvas id="rhythm-wave"></canvas>
+          </div>
+        </div>
+        <div class="page-actions rhythm-actions">
+          <button class="button back" type="button" data-step="settings" aria-label="월세 예산으로"><span class="button-icon" aria-hidden="true">←</span></button>
+          <button class="button primary" type="button" data-step="cards" lang="en"><span class="button-label">NEXT</span><span class="button-icon" aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen recommendations" id="cards" aria-labelledby="cards-title" hidden>
+      <div class="page-heading page-inner">
+        <h1 class="display-title" id="cards-title" lang="en">My Tone</h1>
+        <p>내 색과 비슷한 순서로 서울 자치구를 살펴보세요.</p>
+        <div class="page-actions">
+          <button class="button back" type="button" data-step="rhythm" aria-label="생활 기준으로"><span class="button-icon" aria-hidden="true">←</span></button>
+          <button class="button primary" type="button" data-step="result" lang="en"><span class="button-label">NEXT</span><span class="button-icon" aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+      <div class="district-explorer page-inner">
+        <div class="district-board">
+          <aside class="album" aria-labelledby="album-title">
+            <div class="album-art tone-art" data-my-tone aria-hidden="true"></div>
+            <div class="album-info">
+              <h2 id="album-title" lang="en">MY PLACE</h2>
+              <p id="mine-summary">월세 예산 65만 원</p>
+            </div>
+          </aside>
+          <div class="ranked-districts">
+            <h2>추천 순위</h2>
+            <ol class="district-cards" id="districts" aria-label="추천 자치구"></ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen result" id="result" aria-labelledby="result-title" hidden>
+      <div class="page-heading page-inner">
+        <h1 class="display-title" id="result-title" lang="en">Sound Check</h1>
+        <p>내 생활 기준과 <span data-district></span>의 강점을 색과 주파수로 비교해보세요.</p>
+        <div class="page-actions">
+          <button class="button back" type="button" data-step="cards" aria-label="자치구 추천으로"><span class="button-icon" aria-hidden="true">←</span></button>
+          <button class="button primary save" type="button" id="save" lang="en"><span class="button-label">SAVE</span></button>
+        </div>
+      </div>
+      <section class="color-compare page-inner" aria-labelledby="color-title" data-color-mode="side">
+        <div class="spectrum-heading">
+          <h2 id="color-title">색 비교</h2>
+          <p class="color-note" id="color-difference-note">밝은 영역일수록 두 색의 차이가 커요.</p>
+          <div class="color-modes" role="group" aria-label="색 비교 보기 방식">
+            <button type="button" data-color="side" aria-pressed="true" aria-controls="color-swatches">나란히</button>
+            <button type="button" data-color="difference" aria-pressed="false" aria-controls="color-swatches" aria-describedby="color-difference-note">차이 강조</button>
+          </div>
+        </div>
+        <div id="color-swatches">
+          <div class="color-pair">
+            <figure class="color-swatch">
+              <div class="tone-art" data-my-tone aria-hidden="true"></div>
+              <figcaption lang="en">MY PLACE</figcaption>
+            </figure>
+            <figure class="color-swatch">
+              <div class="tone-art" data-district-tone aria-hidden="true"></div>
+              <figcaption data-district></figcaption>
+            </figure>
+          </div>
+          <div class="color-stack" hidden>
+            <div class="color-composite" aria-hidden="true">
+              <div class="tone-art" data-my-tone></div>
+              <div class="tone-art" data-district-tone></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="spectrum page-inner" aria-labelledby="frequency-title">
+        <div class="spectrum-heading">
+          <h2 id="frequency-title">주파수 스펙트럼</h2>
+          <div class="spectrum-switch" role="group" aria-label="주파수 그래프 보기 모드" data-mode="overlay">
+            <button type="button" data-mode="overlay" aria-pressed="true" aria-controls="frequency-graph">겹침</button>
+            <button type="button" data-mode="split" aria-pressed="false" aria-controls="frequency-graph">분리</button>
+          </div>
+        </div>
+        <div class="spectrum-legend">
+          <span><i class="legend-mine" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></i>내 주파수 · 막대</span>
+          <span><img src="assets/figma/spectrum-area-legend.svg" width="28" height="11" alt=""><span><span data-district></span> · 면</span></span>
+        </div>
+        <svg id="frequency-graph" class="frequency-graph" viewBox="0 0 1248 225" role="img" aria-label="내 주파수와 자치구 비교"></svg>
+        <div class="frequency-axis" id="frequency-axis" aria-hidden="true"></div>
+      </section>
+      <section class="result-shares page-inner" aria-labelledby="share-title">
+        <h2 id="share-title">분야별 비중 비교</h2>
+        <table class="share-table">
+          <thead><tr><th scope="col">생활 지표</th><th scope="col">내 비중</th><th scope="col"><span data-district></span> 강점 비중</th><th scope="col">차이</th></tr></thead>
+          <tbody id="share-rows"></tbody>
+        </table>
+      </section>
+      <section class="result-details page-inner" aria-labelledby="district-title">
+        <h2 id="district-title"><span data-district></span> 생활 지표</h2>
+        <div class="detail-grid" id="district-details"></div>
+      </section>
+      <div class="directory-link page-inner">
+        <button class="button primary" type="button" data-step="directory"><span class="button-label">전체 구 정보 보기</span><span class="button-icon" aria-hidden="true">↗</span></button>
+      </div>
+    </section>
+
+    <section class="screen directory" id="directory" aria-labelledby="directory-title" hidden>
+      <div class="page-heading page-inner">
+        <h1 id="directory-title">전체 구 정보</h1>
+        <p>카드를 뒤집어 월세, 보증금, 대표 생활 지표를 확인해보세요.</p>
+        <div class="page-actions">
+          <button class="button back directory-return" type="button" data-step="result">← 결과로 돌아가기</button>
+        </div>
+      </div>
+      <ul class="district-cards directory-cards page-inner" id="all-districts" aria-label="서울 25개 자치구"></ul>
+    </section>
+    <p class="status" id="status" role="status" hidden></p>
+    <article class="exhibition" aria-labelledby="project-title">
+      <header class="exhibit-cover">
+        <div class="exhibit-art exhibit-cover-wave" data-illustration="cover" aria-hidden="true"></div>
+        <div class="exhibit-art exhibit-cover-wave exhibit-cover-reflection" data-illustration="coverReflection" aria-hidden="true"></div>
+        <p class="exhibit-course" lang="en">Data Visualization and Information Design</p>
+        <div class="exhibit-cover-copy">
+          <h2 id="project-title" lang="en">Find My Place</h2>
+          <p><strong>나와 같은 리듬의 서울을 찾다.</strong></p>
+          <p>다섯 가지 선호를 조율해 나와 어울리는 자치구를 찾아보세요.</p>
+        </div>
+        <p class="exhibit-credits">팀원 권지수, 백해미, 이정하, 최서희</p>
+      </header>
+      <div class="exhibit-conversation">
+        <figure class="exhibit-art exhibit-wide" data-illustration="conversation" aria-label="집을 구할 때 맞닥뜨리는 여러 생활 조건"></figure>
+      </div>
+
+      <section class="exhibit-section exhibit-background" aria-labelledby="exhibit-background">
+        <header class="exhibit-heading">
+          <p class="exhibit-label" lang="en">Background</p>
+          <h2 id="exhibit-background">서울에서 나에게 맞는 동네는 어디일까?</h2>
+          <p>서울에서 살 곳을 고를 때는 월세, 교통, 생활환경을 함께 살펴야 합니다. 하지만 정보가 여러 곳에 흩어져 있어 후보 지역을 내 생활 기준에 맞춰 비교하기는 어렵습니다.</p>
+        </header>
+        <figure class="exhibit-art exhibit-wide" data-illustration="background" aria-label="서울 지도와 교통·이동, 월세, 생활 환경"></figure>
+        <p class="exhibit-closing-line">‘Find My Place’는 이 질문에서 출발했습니다.</p>
+      </section>
+
+      <section class="exhibit-section exhibit-research" aria-labelledby="exhibit-research">
+        <header class="exhibit-heading">
+          <p class="exhibit-label" lang="en">Desk Research</p>
+          <h2 id="exhibit-research">증가하는 1인 가구에는 어떤 문제점이 있을까?</h2>
+          <p>서울에서 1인 가구가 주요 가구 형태로 자리 잡고 있습니다. 1인 가구의 증가와 함께, 혼자 주거를 선택하고 생활환경을 판단해야 하는 상황도 증가하고 있습니다.</p>
+        </header>
+        <div class="exhibit-research-grid">
+          <section class="exhibit-research-card">
+            <h3>청년가구가 가장 많이 사는 지역 현황</h3>
+            <figure class="exhibit-art" data-illustration="housingMap" aria-label="청년 가구 분포 지도. 관악구 45.2%, 광진구 33.2%, 마포구 32.7%"></figure>
+          </section>
+          <div class="exhibit-research-column">
+            <section class="exhibit-research-card">
+              <h3>청년 1인 가구의 높은 주거비 부담</h3>
+              <p>청년 가구의 소득 대비 주거비 비율(RIR)은 17.4%로, 일반 가구(16.0%)보다 높으며, 특히 청년 단독 가구의 월세 비중은 60%를 초과합니다.</p>
+            </section>
+            <div class="exhibit-research-card">
+              <figure class="exhibit-art exhibit-cost" data-illustration="housingCost" aria-label="일반 가구와 청년 가구의 주거비 부담, 청년 단독 가구의 월세 비중"></figure>
+              <p class="exhibit-source">출처 국토교통부, 2022</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="exhibit-criteria">
+        <div class="exhibit-criteria">
+          <div class="exhibit-art exhibit-criteria-shape" data-illustration="criteriaShape" aria-hidden="true"></div>
+          <div class="exhibit-criteria-content">
+            <h2 id="exhibit-criteria">서울에서 살 곳을 고를 때, 어떤 정보를 볼까?</h2>
+            <figure class="exhibit-art exhibit-medium" data-illustration="criteria" aria-label="서울에서 살 곳을 고를 때 확인하는 생활 정보"></figure>
+          </div>
+        </div>
+        <div class="exhibit-criteria-summary">
+          <div class="exhibit-art exhibit-chevron" data-illustration="chevronBlue" aria-hidden="true"></div>
+          <p>많은 요소 중 가장 중요한 <strong>6가지의 라이프스타일</strong>로 구성했어요</p>
+          <figure class="exhibit-art exhibit-medium" data-illustration="criteriaSummary" aria-label="부동산 전·월세가, 교통·이동, 소비·상권, 의료 안전, 운동시설, 카페·외식"></figure>
+        </div>
+      </section>
+
+      <section class="exhibit-section" aria-labelledby="exhibit-competition">
+        <header class="exhibit-heading">
+          <p class="exhibit-label" lang="en">Competitive Analysis</p>
+          <h2 id="exhibit-competition">다양한 집 구하기 서비스들을 살펴봤어요</h2>
+          <p>현재 거주지 찾기에 도움을 주고 있는 주거 서비스들을 비교했어요. 집에 관한 정보는 많지만, ‘내가 여기서 어떻게 살게 될지’에 관한 정보는 부족해요.</p>
+        </header>
+        <figure class="exhibit-art exhibit-wide" data-illustration="services" aria-label="기존 집 구하기 서비스"></figure>
+        <div class="exhibit-research-grid">
+          <section class="exhibit-research-card exhibit-compare-card">
+            <h3>기존 거주 플랫폼</h3>
+            <figure class="exhibit-art" data-illustration="existingServices" aria-hidden="true"></figure>
+            <p>가격 · 면적 · 방구조 · 역과의 거리 중심의 정보</p>
+          </section>
+          <section class="exhibit-research-card exhibit-compare-card">
+            <h3>실제 주거 시 탐색 요소</h3>
+            <figure class="exhibit-art" data-illustration="dailyServices" aria-hidden="true"></figure>
+            <p>이동 수단 · 마트 · 의료 시설 · 운동 시설 · 문화 시설 · 환경 등</p>
+          </section>
+        </div>
+        <p class="exhibit-competition-note">여기서 사용자는 정보 습득을 여러 정보를 직접 찾아 비교해야 합니다. 따라서 정보의 부족이 아닌, 흩어진 정보를 스스로 수집하여 판단해야 한다는 번거로움이 발생해요.</p>
+      </section>
+
+      <section class="exhibit-insight" aria-labelledby="exhibit-insight">
+        <header class="exhibit-heading">
+          <p class="exhibit-label" lang="en">Insight</p>
+          <h2 id="exhibit-insight">개인의 이상향이 새로운 지역 탐색의 기준이 되다</h2>
+          <p>개인의 이상향을 중심 비교하여 사용자의 라이프스타일과 중요도를 반영해 나만의 지역을 만들고, 이를 기준으로 서울 자치구별 행성과 비교해 나에게 맞는 동네를 탐색하고자 합니다.</p>
+        </header>
+      </section>
+      <section class="exhibit-goal" aria-labelledby="exhibit-goal">
+        <div class="exhibit-art exhibit-insight-mark" data-illustration="insightMark" aria-hidden="true"></div>
+        <p class="exhibit-goal-summary">자신의 생활패턴에 맞는 동네와 실제 생활환경을 미리 비교해주는 <strong>주거 선택 서비스</strong></p>
+        <header class="exhibit-heading">
+          <p class="exhibit-label" lang="en">Project Goal</p>
+          <h2 id="exhibit-goal">나의 생활을 기준으로 동네를 탐색하다</h2>
+          <p>처음 독립하거나 이사를 준비하는 청년 1인가구를 대상으로, “살기 좋은 동네”라는 절대적인 답을 만들지 않는 것이 핵심! 개인 맞춤형으로 “나에게 살기 좋은 동네”를 찾는 것입니다.</p>
+        </header>
+      </section>
+
+      <section class="exhibit-monitor-feature" aria-label="Find My Place 시작 화면">
+        <div class="exhibit-art exhibit-monitor-wave" data-illustration="goalWave" aria-hidden="true"></div>
+        <div class="exhibit-art exhibit-monitor-wave exhibit-monitor-reflection" data-illustration="goalWave" aria-hidden="true"></div>
+        <p class="exhibit-monitor-title" lang="en">Find My Place</p>
+        <figure class="exhibit-art exhibit-monitor" data-illustration="monitorGoal" aria-label="모니터에 표시된 Find My Place 시작 화면"></figure>
+      </section>
+      <section class="exhibit-section exhibit-identity" aria-labelledby="exhibit-identity">
+        <header class="exhibit-heading">
+          <p class="exhibit-label" lang="en">Visual Identity</p>
+          <h2 id="exhibit-identity">나의 동네와 생활리듬을 어떻게 보여줄까?</h2>
+          <p>복잡한 지역 데이터를 직관적으로 전달하기 위해 간결한 인터페이스와 일관된 시각 체계를 구축했습니다. 블랙 앤 화이트를 기반으로 정보에 대한 집중도를 높이고, 다채로운 컬러 그라데이션을 활용해 지역별 생활환경과 개인의 라이프스타일을 시각적으로 표현했습니다.</p>
+        </header>
+        <div class="exhibit-visuals">
+          <section>
+            <h3 lang="en">Wave Form</h3>
+            <figure class="exhibit-art" data-illustration="waveSystem" aria-label="기본형, 비교형, 예산 설정형 파동"></figure>
+          </section>
+          <section>
+            <h3 lang="en">District Card</h3>
+            <figure class="exhibit-art" data-illustration="districtCards" aria-label="개인 색 카드, 추천 카드, 서울 자치구 카드"></figure>
+          </section>
+          <section>
+            <h3 lang="en">Color System</h3>
+            <figure class="exhibit-art exhibit-color-board" data-illustration="colorSystem" aria-label="UI 기본색, 다섯 생활 요소 색상, 버튼, 다이얼과 슬라이더"></figure>
+          </section>
+        </div>
+      </section>
+
+      <section class="exhibit-section exhibit-interface" aria-labelledby="exhibit-interface">
+        <header class="exhibit-heading">
+          <p class="exhibit-label" lang="en">Interface</p>
+          <h2 id="exhibit-interface">나에게 맞는 동네를 탐색하는 새로운 방식</h2>
+          <p>복잡한 지역 정보를 직관적으로 탐색할 수 있도록 간결한 인터페이스를 구성했습니다. 주요 기능은 화면 가장자리에 배치하고, 중앙에는 데이터 시각화 그래픽을 배치하여 정보 탐색의 몰입도를 높였습니다.</p>
+        </header>
+        <figure class="exhibit-art exhibit-monitor" data-illustration="monitorInterface" aria-label="모니터에 표시된 Find My Place 인터페이스"></figure>
+        <div class="exhibit-steps">
+          <section>
+            <header class="exhibit-heading">
+              <h3>예산에 따라 변화하는 시각적 탐색 범위</h3>
+              <p>예산 설정 다이얼을 돌리면 설정 금액에 비례하여 주파수 그래픽의 전체 크기가 변화합니다. 숫자로만 전달되는 예산 정보를 시각적 변화와 연결하여 사용자가 설정값의 증감을 직관적으로 인지할 수 있도록 설계했습니다.</p>
+            </header>
+            <figure class="exhibit-art" data-illustration="budgetScreen" aria-label="월세 예산 다이얼과 주파수 그래픽"></figure>
+          </section>
+          <section>
+            <header class="exhibit-heading">
+              <h3>나의 라이프스타일에 맞춰 조율하는 생활환경</h3>
+              <p>교통·이동, 소비·상권, 의료·안전, 여가·문화, 생활·편의의 5가지 항목을 이퀄라이저처럼 조절할 수 있도록 설계했습니다. 각 항목의 중요도에 따라 컬러와 주파수의 형태가 실시간으로 변화합니다.</p>
+            </header>
+            <figure class="exhibit-art" data-illustration="equalizerScreen" aria-label="다섯 기준의 비중을 조율하는 이퀄라이저와 내 색 미리보기"></figure>
+          </section>
+        </div>
+      </section>
+      <div class="exhibit-deep">
+        <div class="exhibit-art exhibit-chevron" data-illustration="chevronWhite" aria-hidden="true"></div>
+        <section class="exhibit-steps">
+          <header class="exhibit-heading">
+            <h3>나의 라이프스타일에 맞춰 조율하는 생활환경</h3>
+            <p>각 항목의 중요도에 따라 컬러와 주파수의 형태가 실시간으로 변화하며, 개인의 가치관과 라이프스타일이 반영된 나만의 이상적인 생활환경을 시각적으로 구현합니다.</p>
+          </header>
+          <figure class="exhibit-art" data-illustration="recommendationScreen" aria-label="MY PLACE 카드와 추천 지역 카드 여섯 개"></figure>
+        </section>
+        <section class="exhibit-result">
+          <div class="exhibit-art exhibit-result-wave" data-illustration="resultWave" aria-hidden="true"></div>
+          <header class="exhibit-heading">
+            <h3>나의 이상향과 실제 지역의 생활환경을 비교하다</h3>
+            <p>사용자가 설정한 생활 기준과 선택한 자치구의 데이터를 컬러와 주파수 스펙트럼으로 비교할 수 있도록 설계했습니다. 나란히 보기, 겹쳐 보기, 차이 강조 등 다양한 시각화 방식을 제공하여 이상과 실제 지역의 공통점 및 차이점을 직관적으로 파악할 수 있습니다.</p>
+          </header>
+          <figure class="exhibit-art" data-illustration="resultScreen" aria-label="색과 주파수 비교 및 자치구 상세 지표"></figure>
+        </section>
+      </div>
+      <section class="exhibit-section exhibit-directory" aria-labelledby="exhibit-directory">
+        <header class="exhibit-heading">
+          <h2 id="exhibit-directory">한눈에 살펴보는 서울의 25개 자치구</h2>
+          <p>서울 전체 자치구의 생활환경 데이터를 컬러와 주파수로 시각화했습니다. 특정 지역에 국한되지 않고 서울 전역의 특성을 한눈에 파악하며, 자신의 생활 기준에 적합한 지역을 폭넓게 탐색할 수 있도록 설계했습니다.</p>
+        </header>
+        <figure class="exhibit-art exhibit-steps" data-illustration="directoryScreen" aria-label="서울의 25개 자치구 색 카드"></figure>
+      </section>
+      <footer class="exhibit-footer">
+        <div class="exhibit-art exhibit-footer-wave" data-illustration="footerWave" aria-hidden="true"></div>
+        <p lang="en">Thank you for watching!</p>
+      </footer>
+    </article>
+  </main>
+</body>
+</html>
