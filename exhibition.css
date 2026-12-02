@@ -10,6 +10,30 @@
   overflow: clip;
 }
 
+.exhibit-reading-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 4;
+  height: 3px;
+  background: var(--exhibit-blue);
+  pointer-events: none;
+  transform: scaleX(var(--reading-progress, 0));
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-exhibit-reveal] {
+    transition: opacity 520ms ease-out, translate 560ms cubic-bezier(.22, .61, .36, 1);
+  }
+  [data-exhibit-reveal="waiting"] {
+    opacity: 0;
+    translate: 0 18px;
+  }
+  .exhibit-research-grid > [data-exhibit-reveal]:nth-child(2) {
+    transition-delay: 65ms;
+  }
+}
+
 .exhibition figure { margin: 0; }
 .exhibit-art {
   position: relative;

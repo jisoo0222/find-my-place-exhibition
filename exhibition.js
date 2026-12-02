@@ -30,3 +30,45 @@ for (const element of artwork) {
   element.style.aspectRatio = `${width} / ${height}`;
   artworkVisibility.observe(element);
 }
+
+const exhibition = document.querySelector(".exhibition");
+const reducedExhibitMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+if (!reducedExhibitMotion.matches) {
+  const exhibitReveal = new IntersectionObserver((entries, observer) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue;
+      target.dataset.exhibitReveal = "visible";
+      observer.unobserve(target);
+    }
+  }, { rootMargin: "0px 0px -24px 0px" });
+
+  const highlights = exhibition.querySelectorAll(
+    ".exhibit-cover-copy, .exhibit-heading, .exhibit-conversation figure, .exhibit-section > figure, " +
+    ".exhibit-research-grid > *, .exhibit-criteria-content > figure, .exhibit-criteria-summary > figure, " +
+    ".exhibit-monitor, .exhibit-visuals > section, .exhibit-steps > section > figure, " +
+    ".exhibit-deep > .exhibit-steps > figure, .exhibit-result > figure, .exhibit-footer > p"
+  );
+  for (const highlight of highlights) {
+    highlight.dataset.exhibitReveal = "waiting";
+    exhibitReveal.observe(highlight);
+  }
+}
+
+const exhibitProgress = document.querySelector(".exhibit-reading-progress");
+let exhibitProgressFrame = 0;
+
+function updateExhibitProgress() {
+  exhibitProgressFrame = 0;
+  const { top, height } = exhibition.getBoundingClientRect();
+  const progress = Math.min(1, Math.max(0, -top / Math.max(1, height - innerHeight)));
+  exhibitProgress.style.setProperty("--reading-progress", progress);
+}
+
+function scheduleExhibitProgress() {
+  if (!exhibitProgressFrame) exhibitProgressFrame = requestAnimationFrame(updateExhibitProgress);
+}
+
+window.addEventListener("scroll", scheduleExhibitProgress, { passive: true });
+window.addEventListener("resize", scheduleExhibitProgress);
+new ResizeObserver(scheduleExhibitProgress).observe(exhibition);
