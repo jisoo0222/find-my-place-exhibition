@@ -651,8 +651,8 @@ function districtCard({ place, index }, position) {
           <span><small>월세</small><strong><span class="number">${money(place.rent)}</span>만 원</strong></span>
           <span><small>중위보증금</small><strong><span class="number">${money(place.deposit)}</span>만 원</strong></span>
         </span>
-        ${status ? `<span class="card-budget-status">${numberText(status)}</span>` : ""}
         <span class="back-metrics">${summary.map((line) => `<span>${numberText(line)}</span>`).join("")}</span>
+        ${status ? `<span class="card-budget-status">${numberText(status)}</span>` : ""}
       </span>
     </span>
   </li>`;
