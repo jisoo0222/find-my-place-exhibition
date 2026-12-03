@@ -477,16 +477,20 @@ img { display: block; }
 }
 
 .district-explorer {
-  display: grid;
-  flex: 1 0 auto;
-  align-content: center;
-  margin-top: calc(47 * var(--u));
-}
-.district-board {
   --board-gap: clamp(26px, 5vw, 78px);
   --district-gap: calc(16 * var(--u));
   display: grid;
+  flex: 1 0 0;
+  align-content: center;
+  container-type: size;
+  min-height: min(calc(2 * 145px * 4 / 3 + var(--district-gap)), clamp(270px, 34vw, 400px));
+  margin-top: calc(47 * var(--u));
+}
+.district-board {
+  display: grid;
   /* Keep the square album as tall as two rows of 3:4 cards. */
+  width: min(100%, calc((100cqh * 17 + var(--district-gap) * 7) / 8 + var(--board-gap)));
+  margin-inline: auto;
   grid-template-columns: minmax(0, calc(((100% - var(--board-gap)) * 8 - var(--district-gap) * 7) / 17)) minmax(0, 1fr);
   gap: var(--board-gap);
 }
@@ -925,9 +929,9 @@ img { display: block; }
   white-space: nowrap;
 }
 
-@media (max-width: 1000px) {
-  .district-explorer { display: block; flex: none; }
-  .district-board { display: block; }
+@media (max-width: 720px), (max-width: 1000px) and (pointer: coarse) {
+  .district-explorer { display: block; flex: none; container-type: normal; min-height: 0; }
+  .district-board { display: block; width: 100%; }
   .album { max-width: 480px; margin-inline: auto; }
   .ranked-districts > h2 { position: static; margin: 22px 0 10px; text-align: right; }
 }
@@ -1064,6 +1068,16 @@ img { display: block; }
   .card-back .card-housing { gap: 4px; }
   .back-metrics { padding-top: 2px; }
   .back-metrics > span + span { margin-top: 1px; }
+}
+@container district-card (max-width: 135px) {
+  .flip-symbol { top: 6px; left: 6px; width: 22px; height: 22px; }
+  .card-back { gap: 2px; padding: 4px 5px; font-size: 9px; line-height: 1.2; }
+  .back-title { min-height: 22px; padding-inline: 25px 17px; font-size: 13px; }
+  .back-rank { right: 5px; font-size: 17px; }
+  .card-back .card-housing { grid-template-columns: 1fr; gap: 2px; }
+  .card-housing > span { display: flex; align-items: baseline; justify-content: space-between; gap: 3px; }
+  .card-housing strong { margin-top: 0; }
+  .card-housing .number { font-size: 1.28em; }
 }
 @media (max-height: 565px) and (orientation: landscape) {
   .cover {
