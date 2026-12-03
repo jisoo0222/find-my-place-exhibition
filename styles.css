@@ -27,6 +27,8 @@
   --u: clamp(.68px, .06944444vw, 1px);
   --gutter: clamp(12px, 5vw, 72px);
   --page-max: 1296px;
+  --wide-page-max: 1440px;
+  --budget-layout-max: 1440px;
   --surface: #f7f8fb;
   --ink: #141418;
   --muted: #525d72;
@@ -48,8 +50,15 @@
 body, h1, h2, h3, p, ol { margin: 0; }
 @supports (zoom: .75) {
   @media (min-width: 1001px) {
-    :root { --site-scale: .75; }
+    :root {
+      --site-scale: .75;
+      --gutter: clamp(20px, 3.25vw, 72px);
+      --page-max: 1680px;
+      --wide-page-max: 1800px;
+      --budget-layout-max: 1840px;
+    }
     body { zoom: var(--site-scale); }
+    body .studio-header { padding-inline: max(var(--gutter), calc((100% - var(--page-max) - 26px) / 2)); }
   }
 }
 ol { padding: 0; list-style: none; }
@@ -258,7 +267,7 @@ img { display: block; }
 .budget-layout {
   display: flex;
   position: relative;
-  width: min(100%, 1440px);
+  width: min(100%, var(--budget-layout-max));
   flex: 1 0 auto;
   justify-content: flex-end;
   align-items: center;
@@ -474,9 +483,12 @@ img { display: block; }
   margin-top: calc(47 * var(--u));
 }
 .district-board {
+  --board-gap: clamp(26px, 5vw, 78px);
+  --district-gap: calc(16 * var(--u));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: clamp(26px, 5vw, 78px);
+  /* Keep the square album as tall as two rows of 3:4 cards. */
+  grid-template-columns: minmax(0, calc(((100% - var(--board-gap)) * 8 - var(--district-gap) * 7) / 17)) minmax(0, 1fr);
+  gap: var(--board-gap);
 }
 .album {
   display: flex;
@@ -519,13 +531,13 @@ img { display: block; }
 .district-cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: calc(16 * var(--u));
+  gap: var(--district-gap, calc(16 * var(--u)));
 }
 .district-card {
   display: block;
   position: relative;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 3 / 4;
   container: district-card / inline-size;
   min-width: 0;
   padding: 0;
@@ -921,9 +933,9 @@ img { display: block; }
 }
 @media (min-width: 1441px) {
   :is(.cover, .budget-screen, .rhythm, .recommendations) > .page-inner {
-    width: min(calc(100% - 2 * var(--gutter)), 1440px);
+    width: min(calc(100% - 2 * var(--gutter)), var(--wide-page-max));
   }
-  .budget-screen > .budget-layout { width: min(100%, 1584px); }
+  .budget-screen > .budget-layout { width: min(100%, max(1584px, var(--budget-layout-max))); }
   .recommendations .page-heading .page-actions { right: max(0px, calc((100% - var(--page-max)) / 2)); }
 }
 @media (max-width: 900px) {
@@ -1039,11 +1051,9 @@ img { display: block; }
 @media (min-width: 641px) and (max-width: 860px) and (orientation: portrait) {
   .weight-slider { height: clamp(142px, 18svh, 188px); }
 }
-@media (max-width: 360px) {
-  .district-cards, .directory-cards { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 300px) {
   .studio-steps button { min-width: 0; white-space: normal; word-break: keep-all; }
+  .district-cards, .directory-cards { grid-template-columns: minmax(0, 1fr); }
   .weight-title { font-size: 10px; }
   .allocation { font-size: 25px; }
 }
@@ -1061,6 +1071,8 @@ img { display: block; }
     --cover-width: min(100%, calc(1440 * var(--cover-u)));
   }
   .cover-content { padding-top: calc(9 * var(--cover-u)); }
+}
+@media (max-height: 565px) and (orientation: landscape), (min-width: 1001px) and (max-height: 740px) and (orientation: landscape) {
   .budget-layout { flex: 1 0 0; container-type: size; min-height: 100px; }
   .budget-wave { width: min(63.75%, calc(100cqh * 918 / 448)); }
   .budget-dial { width: min(44%, calc(100cqh * 619.429 / 542)); }
