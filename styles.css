@@ -929,12 +929,6 @@ img { display: block; }
   white-space: nowrap;
 }
 
-@media (max-width: 720px), (max-width: 1000px) and (pointer: coarse) {
-  .district-explorer { display: block; flex: none; container-type: normal; min-height: 0; }
-  .district-board { display: block; width: 100%; }
-  .album { max-width: 480px; margin-inline: auto; }
-  .ranked-districts > h2 { position: static; margin: 22px 0 10px; text-align: right; }
-}
 @media (min-width: 1441px) {
   :is(.cover, .budget-screen, .rhythm, .recommendations) > .page-inner {
     width: min(calc(100% - 2 * var(--gutter)), var(--wide-page-max));
@@ -974,12 +968,6 @@ img { display: block; }
   .page-heading:has(.page-actions) h1 { max-width: none; }
   .page-heading p, .result .page-heading p { font-size: 14px; }
   .page-heading .page-actions { position: static; margin-top: 16px; }
-  .district-explorer { margin-top: 24px; }
-  .album-info { min-height: 52px; padding: 10px 14px; align-items: center; }
-  .album-info h2 { font-size: 20px; }
-  .album-info p { font-size: 12px; padding: 0; }
-  .ranked-districts > h2 { font-size: 15px; }
-  .district-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
   .card-rank { font-size: 43px; }
   .card-name { font-size: 18px; }
   .flip-symbol { width: 27px; height: 27px; }
@@ -1016,7 +1004,7 @@ img { display: block; }
   .housing-grid div + div { padding-left: 7px; }
 }
 @media (max-width: 480px) {
-  :is(.recommendations, .result) .page-heading p { min-height: 2lh; }
+  .result .page-heading p { min-height: 2lh; }
 }
 @media (max-width: 860px) and (orientation: portrait) {
   .budget-layout {
@@ -1057,9 +1045,72 @@ img { display: block; }
 }
 @media (max-width: 300px) {
   .studio-steps button { min-width: 0; white-space: normal; word-break: keep-all; }
-  .district-cards, .directory-cards { grid-template-columns: minmax(0, 1fr); }
+  .directory-cards { grid-template-columns: minmax(0, 1fr); }
   .weight-title { font-size: 10px; }
   .allocation { font-size: 25px; }
+}
+@media (max-width: 860px), (max-height: 565px) and (orientation: landscape) {
+  .screen.recommendations { padding-top: 62px; padding-bottom: 14px; }
+  .recommendations .page-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 8px;
+  }
+  .recommendations .page-heading .display-title { max-width: none; font-size: clamp(31px, 8.5vw, 54px); }
+  .recommendations .page-heading p { grid-column: 1 / -1; margin: 0; font-size: 14px; }
+  .recommendations .page-heading .page-actions { position: static; grid-area: 1 / 2; margin: 0; gap: 6px; }
+  .recommendations .button.primary { width: clamp(76px, 22vw, 110px); padding-inline: 12px 8px; }
+  .district-explorer {
+    --board-gap: clamp(12px, 3.5vw, 30px);
+    --district-gap: 8px;
+    margin-top: 24px;
+    min-height: 237px;
+  }
+  .album-info { min-height: 0; padding: 8px 10px; }
+  .album-info h2 { font-size: 17px; }
+  .album-info p { font-size: 11px; padding: 0; }
+  .ranked-districts > h2 { top: -21px; font-size: 13px; }
+}
+@media (max-width: 640px) {
+  .screen.recommendations { padding-top: 86px; }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  .district-explorer {
+    --album-size: clamp(86px, 28vw, 144px);
+    --board-gap: 12px;
+    --min-board-width: 278px;
+    /* Reserve the square album, the gap, and two rows of 3:4 cards. */
+    min-height: calc(var(--album-size) + var(--board-gap) + (8 * var(--min-board-width) - 7 * var(--district-gap)) / 9);
+    margin-top: 12px;
+  }
+  .district-board {
+    width: min(100%, max(var(--min-board-width), calc((100cqh - var(--album-size) - var(--board-gap)) * 9 / 8 + 7 * var(--district-gap) / 8)));
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .album { width: var(--album-size); }
+  .album-info { flex-direction: column; align-items: flex-start; gap: 2px; padding: 5px 6px; }
+  .album-info h2 { font-size: clamp(12px, 3.5vw, 16px); }
+  .album-info p { font-size: clamp(9px, 2.5vw, 11px); }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .screen.recommendations { padding-top: max(50px, calc(80 * var(--u))); padding-bottom: 8px; }
+  .recommendations .page-heading { grid-template-columns: max-content minmax(0, 1fr) auto; column-gap: 14px; }
+  .recommendations .page-heading .display-title { font-size: 38px; }
+  .recommendations .page-heading p { grid-column: 2; font-size: 12px; }
+  .recommendations .page-heading .page-actions { grid-column: 3; }
+  .district-explorer { margin-top: 18px; }
+  .ranked-districts > h2 { top: -17px; }
+}
+@media (max-width: 640px) and (max-height: 460px) and (orientation: landscape) {
+  [data-screen="cards"] .studio-header {
+    height: 44px;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: 1fr;
+    justify-items: stretch;
+    gap: 12px;
+  }
+  [data-screen="cards"] .studio-brand { justify-self: start; }
 }
 @container district-card (max-width: 280px) {
   .card-back { gap: 3px; padding: 5px max(7px, 3.5cqw); font-size: clamp(10px, 5.9cqw, 12px); line-height: 1.25; }
@@ -1078,6 +1129,17 @@ img { display: block; }
   .card-housing > span { display: flex; align-items: baseline; justify-content: space-between; gap: 3px; }
   .card-housing strong { margin-top: 0; }
   .card-housing .number { font-size: 1.28em; }
+}
+@container district-card (max-width: 112px) {
+  .recommendations .card-back { gap: 1px; padding: 3px 4px; line-height: 1.1; }
+  .recommendations .back-title { padding-left: 25px; font-size: 12px; }
+  .recommendations .card-housing { line-height: 1; }
+  .recommendations .card-housing > span { flex-wrap: wrap; gap: 0 2px; }
+  .recommendations .card-housing small { white-space: nowrap; }
+  .recommendations .card-housing strong { margin-inline-start: auto; }
+  .recommendations .card-housing .number { font-size: 1.05em; }
+  .recommendations .back-metrics { padding-top: 1px; line-height: 1; }
+  .recommendations .card-budget-status { line-height: 1.1; }
 }
 @media (max-height: 565px) and (orientation: landscape) {
   .cover {
