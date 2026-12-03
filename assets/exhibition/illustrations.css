@@ -6158,6 +6158,6 @@
   }
 }
 
-.font-exhibit-serif{font-family:NSimSun,SimSun,'Times New Roman',serif}
+.font-exhibit-serif{font-family:var(--numbers)}
 .font-exhibit-chakra{font-family:'Chakra Petch',Pretendard,sans-serif}
 .font-exhibit-sans{font-family:Pretendard,sans-serif}

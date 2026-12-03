@@ -10,7 +10,20 @@
   font-weight: 500;
   font-display: swap;
 }
+@font-face {
+  font-family: "PP Editorial Old";
+  src: local("PP Editorial Old Regular"), local("PPEditorialOld-Regular"), local("PP Editorial Old");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "PP Editorial Old";
+  src: local("PP Editorial Old Ultrabold"), local("PPEditorialOld-Ultrabold");
+  font-weight: 700;
+  font-display: swap;
+}
 :root {
+  --site-scale: 1;
   --u: clamp(.68px, .06944444vw, 1px);
   --gutter: clamp(12px, 5vw, 72px);
   --page-max: 1296px;
@@ -24,7 +37,7 @@
   --action-color: #fff;
   --action-hover: #2b3244;
   --action-radius: 999px;
-  --numbers: NSimSun, SimSun, "Times New Roman", serif;
+  --numbers: "PP Editorial Old", NSimSun, SimSun, "Times New Roman", serif;
   font-family: Pretendard, "Malgun Gothic", sans-serif;
   scrollbar-gutter: stable;
   color: var(--ink);
@@ -33,6 +46,12 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body, h1, h2, h3, p, ol { margin: 0; }
+@supports (zoom: .75) {
+  @media (min-width: 1001px) {
+    :root { --site-scale: .75; }
+    body { zoom: var(--site-scale); }
+  }
+}
 ol { padding: 0; list-style: none; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -51,8 +70,8 @@ img { display: block; }
 .page-inner { width: min(calc(100% - 2 * var(--gutter)), var(--page-max)); margin-inline: auto; }
 .screen {
   position: relative;
-  min-height: 100vh;
-  min-height: 100svh;
+  min-height: calc(100vh / var(--site-scale));
+  min-height: calc(100svh / var(--site-scale));
   background: var(--surface);
 }
 .screen:not(.cover) { padding-top: calc(117 * var(--u)); }

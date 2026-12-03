@@ -888,6 +888,7 @@ switcher.addEventListener("keydown", (event) => {
 });
 let slide = null;
 let lastSlideRelease = -Infinity;
+const siteScale = () => Number(getComputedStyle(document.body).zoom) || 1;
 switcher.addEventListener("pointerdown", (event) => {
   if (event.button === 0 && !slide) {
     lastSlideRelease = -Infinity;
@@ -901,7 +902,7 @@ switcher.addEventListener("pointermove", (event) => {
   const { width } = switcher.getBoundingClientRect();
   const start = chartMode === "split" ? 1 : 0;
   const progress = clamp(start + (event.clientX - slide.x) / (width / 2), 0, 1);
-  switcher.style.setProperty("--switch-offset", `${progress * (width / 2)}px`);
+  switcher.style.setProperty("--switch-offset", `${progress * (width / 2) / siteScale()}px`);
   switcher.setAttribute("data-dragging", "");
 });
 ["pointerup", "pointercancel", "lostpointercapture", "pointerleave"].forEach((type) => {
@@ -980,22 +981,23 @@ function carryRhythmToEqualizer() {
   showScreen("rhythm", false);
   window.scrollTo(0, 0);
   const to = rhythmArt.getBoundingClientRect();
+  const scale = siteScale();
   const bufferWidth = Math.max(from.width, to.width);
   const bufferHeight = Math.max(from.height, to.height);
   const start = performance.now();
   rhythmHandoff = {
-    from, to, start, bufferWidth, bufferHeight, scrollY: window.scrollY,
+    from, to, start, bufferWidth, bufferHeight, scale, scrollY: window.scrollY,
     budgetGeometry: budgetWaveGeometry(from.width),
   };
-  rhythmCanvas.style.width = `${bufferWidth}px`;
-  rhythmCanvas.style.height = `${bufferHeight}px`;
+  rhythmCanvas.style.width = `${bufferWidth / scale}px`;
+  rhythmCanvas.style.height = `${bufferHeight / scale}px`;
   sizeWaveCanvas(rhythmCanvas, bufferWidth, bufferHeight);
   renderRhythmHandoff(start, 0);
 }
 
 function renderRhythmHandoff(now, elapsed) {
   const handoff = rhythmHandoff;
-  const { from, to, start, bufferWidth, bufferHeight, scrollY, budgetGeometry } = handoff;
+  const { from, to, start, bufferWidth, bufferHeight, scale, scrollY, budgetGeometry } = handoff;
   const time = clamp((now - start) / 760, 0, 1);
   if (time === 1) {
     finishRhythmHandoff(true);
@@ -1008,7 +1010,7 @@ function renderRhythmHandoff(now, elapsed) {
   const height = mix(from.height, to.height, move);
   const x = mix(from.left, to.left, move);
   const y = mix(from.top, to.top + scrollY - window.scrollY, move);
-  rhythmCanvas.style.transform = `translate(${x}px, ${y}px) scale(${width / bufferWidth}, ${height / bufferHeight})`;
+  rhythmCanvas.style.transform = `translate(${x / scale}px, ${y / scale}px) scale(${width / bufferWidth}, ${height / bufferHeight})`;
 
   const drawing = clearWave(rhythmCanvas, width, height);
   if (!drawing) return;
@@ -1037,7 +1039,8 @@ function carryToneToRecommendations() {
   showScreen("cards", false);
   window.scrollTo(0, 0);
   const to = toneAlbum.getBoundingClientRect();
-  const offset = `translate(${from.left - to.left}px, ${from.top - to.top}px)`;
+  const zoom = siteScale();
+  const offset = `translate(${(from.left - to.left) / zoom}px, ${(from.top - to.top) / zoom}px)`;
   const scale = `scale(${from.width / to.width}, ${from.height / to.height})`;
   const animation = toneAlbum.animate([
     { transform: `${offset} ${scale}`, borderRadius: `${radius} ${radius} 0 0` },
