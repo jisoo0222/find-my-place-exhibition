@@ -239,6 +239,7 @@ img { display: block; }
 .cover {
   display: grid;
   place-items: center;
+  container-type: inline-size;
   overflow: clip;
 }
 .cover-frame {
@@ -248,8 +249,10 @@ img { display: block; }
   container-type: inline-size;
 }
 .cover-signal {
+  --frame-height: min(56.25cqw, calc(100svh / var(--site-scale)));
+  --wave-height: calc(var(--frame-height) * 608 / 1080);
   position: absolute;
-  top: 52.037%;
+  top: calc(50% + var(--frame-height) * .02037);
   left: 50%;
   width: 100%;
   translate: -50% 0;
@@ -260,10 +263,11 @@ img { display: block; }
   position: absolute;
   left: 0;
   width: 100%;
-  height: auto;
+  height: var(--wave-height);
 }
-.cover-signal img:first-child { bottom: 0; }
-.cover-signal img:last-child { top: 0; scale: 1 -1; }
+/* Overlap the mirrored edges to cover rounding during scaling at fractional zoom. */
+.cover-signal img:first-child { bottom: -1px; }
+.cover-signal img:last-child { top: -1px; scale: 1 -1; }
 @keyframes cover-breathe {
   0%, 100% { scale: 1 1; }
   35% { scale: 1 1.07; }
@@ -1259,7 +1263,12 @@ img { display: block; }
     min-height: calc(100svh / var(--site-scale));
     aspect-ratio: auto;
   }
-  .cover-signal { top: 50%; width: clamp(100%, 165cqw, 1540px); }
+  .cover-signal {
+    --portrait-wave-width: clamp(100cqw, 165cqw, 1540px);
+    --wave-height: calc(var(--portrait-wave-width) * 608 / 1920);
+    top: 50%;
+    width: var(--portrait-wave-width);
+  }
   .cover-content { position: relative; inset: auto; padding: 24px 16px; }
   .cover-content h1 {
     margin-bottom: clamp(15px, 5cqw, 39px);
