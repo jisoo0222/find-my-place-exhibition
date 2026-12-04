@@ -242,9 +242,12 @@ function updateWeights() {
 
 weightRows.forEach((row, i) => {
   $("input", row).addEventListener("input", (event) => {
-    const value = clamp(Number(event.target.value), 0, shares[i] + remainingShare());
+    const requested = Number(event.target.value);
+    const value = clamp(requested, 0, shares[i] + remainingShare());
     event.target.value = value;
+    if (requested > value) showNotice("더 높이려면 다른 항목의 막대를 조금 내려보세요.");
     if (value === shares[i]) return;
+    if (requested === value) $("#status").hidden = true;
     shares[i] = value;
     selectedByUser = false;
     currentFlips.clear();
@@ -670,7 +673,7 @@ function applyCardState(container, flips) {
     $(".card-select", card)?.setAttribute("aria-pressed", String(active));
   });
   if (container === list && selectedDistrict != null) {
-    $("#cards [data-step=result]").setAttribute("aria-label", `${districts[selectedDistrict].name} 비교하기`);
+    $("#compare-label").textContent = `${districts[selectedDistrict].name} 비교`;
   }
 }
 
@@ -821,6 +824,18 @@ $("#frequency-axis").innerHTML = categories.map(({ label, colors }) =>
 function renderResult() {
   const place = districts[selectedDistrict ?? recommendedPlaces()[0].index];
   const comparison = comparisonShares(place);
+  const indicators = regionIndicators(place);
+  const difference = place.rent - budget;
+  const rentNote = difference === 0 ? "내 예산과 같아요" :
+    `내 예산보다 ${money(Math.abs(difference))}만 원 ${difference > 0 ? "높아요" : "낮아요"}`;
+  $("#result-rent").innerHTML = `<strong>${numberText(`${money(place.rent)}만 원`)}</strong><span>${numberText(rentNote)}</span>`;
+
+  const highestShare = Math.max(...shares);
+  const priority = $("#result-priority");
+  priority.hidden = highestShare === 0;
+  $("p", priority).innerHTML = categories.flatMap(({ label }, i) => highestShare > 0 && shares[i] === highestShare ?
+    [`<span><strong>${label}</strong> <span>서울 ${numberText(`${indicators[i].rank}위`)}</span></span>`] : []).join("");
+
   $$("[data-district]").forEach((element) => { element.textContent = place.name; });
   paintTones("[data-district-tone]", districtTone(place));
   renderSpectrum(place, comparison);
@@ -833,7 +848,6 @@ function renderResult() {
     return `<tr style="--gradient:${gradient(colors)}"><th scope="row"><i class="metric-dot" aria-hidden="true"></i>${label}</th>
       ${shareCell(shares[i])}${shareCell(comparison[i], true)}<td class="share-difference">${sign}${Math.abs(difference)}%p</td></tr>`;
   }).join("");
-  const indicators = regionIndicators(place);
   $("#district-details").innerHTML = categories.map(({ label, colors }, i) => `
     <article class="detail-card" style="--gradient:${gradient(colors)}">
       <i class="detail-accent" aria-hidden="true"></i>
@@ -927,6 +941,7 @@ function screenFromUrl() {
 function showScreen(next, focus = true) {
   if (screen === next) return;
   const previous = screen;
+  $("#status").hidden = true;
   if (previous === "result" && next === "directory") resultScroll = window.scrollY;
   screen = next;
   document.body.dataset.screen = next;
@@ -1160,12 +1175,16 @@ $("#save").addEventListener("click", () => {
   link.download = `find-my-place-${place.name}.json`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showNotice("비교 결과 파일을 다운로드했습니다.");
+});
+
+function showNotice(message) {
   const status = $("#status");
   clearTimeout(statusTimer);
-  status.textContent = "비교 결과 파일을 다운로드했습니다.";
+  status.textContent = message;
   status.hidden = false;
   statusTimer = setTimeout(() => { status.hidden = true; }, 3000);
-});
+}
 
 setBudget(defaultBudget);
 updateWeights();

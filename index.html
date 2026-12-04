@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#f7f8fb">
   <title>Find My Place</title>
   <meta name="description" content="나와 같은 리듬의 서울을 찾는 인터랙티브 프로젝트, Find My Place의 체험과 디자인 과정.">
-  <link rel="stylesheet" href="styles.css?v=figma-cover">
+  <link rel="stylesheet" href="styles.css?v=editorial-flow">
   <link rel="stylesheet" href="exhibition.css">
   <link rel="stylesheet" href="assets/exhibition/illustrations.css">
   <script src="district-data.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=editorial-flow" defer></script>
   <script src="assets/exhibition/illustrations.js" defer></script>
   <script src="exhibition.js" defer></script>
 </head>
@@ -18,13 +18,13 @@
   <header class="studio-header" hidden>
     <button class="studio-brand" type="button" data-step="cover" aria-label="Find My Place 홈">
       <img src="assets/figma/brand.svg" width="28" height="30" alt="">
-      <span lang="en">FIND MY PLACE</span>
+      <span lang="en">Find My Place</span>
     </button>
-    <nav class="studio-steps" aria-label="진행 단계">
+    <nav class="studio-steps" aria-label="동네 탐색 메뉴">
       <button type="button" data-step="settings">월세 예산</button>
-      <button type="button" data-step="rhythm">생활 기준</button>
-      <button type="button" data-step="cards">자치구 추천</button>
-      <button type="button" data-step="result">주파수 비교</button>
+      <button type="button" data-step="rhythm">생활 취향</button>
+      <button type="button" data-step="cards">닮은 동네</button>
+      <button type="button" data-step="result">색과 주파수</button>
     </nav>
   </header>
   <main class="stage">
@@ -36,8 +36,8 @@
         </div>
         <div class="cover-content">
           <h1 id="cover-title" lang="en">Find My Place</h1>
-          <p class="cover-subtitle">나와 같은 리듬의 서울을 찾다.</p>
-          <p>다섯 가지 선호를 조율해 나와 어울리는 자치구를 찾아보세요.</p>
+          <p class="cover-subtitle">나와 <strong>같은 리듬의 서울</strong>을 찾다.</p>
+          <p>월세 예산과 생활 취향을 맞추고, 내 색과 닮은 동네를 찾아보세요.</p>
           <button class="button primary" type="button" data-step="settings" lang="en"><span class="button-label">START</span><span class="button-icon" aria-hidden="true">↗</span></button>
         </div>
       </div>
@@ -46,7 +46,7 @@
     <section class="screen budget-screen" id="settings" aria-labelledby="settings-title" hidden>
       <div class="page-inner page-heading">
         <h1 class="display-title" id="settings-title" lang="en">My Rhythm</h1>
-        <p>다이얼을 돌려 월세 예산으로 리듬 강도를 조절해보세요.</p>
+        <p class="page-lede"><strong>한 달에 쓸 월세</strong>를 맞춰보세요. 금액이 커질수록 파동의 폭도 커져요.</p>
       </div>
       <div class="budget-layout page-inner">
         <div class="budget-wave" aria-hidden="true">
@@ -61,16 +61,17 @@
           <div class="dial-hit" aria-hidden="true"></div>
           <div class="dial-labels" aria-hidden="true"></div>
           <div class="budget-readout">
-            <input id="budget" type="text" inputmode="numeric" value="65" maxlength="3" aria-label="월세 예산 (만 원)">
+            <input id="budget" type="text" inputmode="numeric" value="65" maxlength="3" aria-label="월세 예산 (만 원)" aria-describedby="budget-guide">
             <span>만 원 / 월</span>
           </div>
-          <input class="visually-hidden dial-input" id="budget-range" type="range" min="20" max="200" value="65" aria-label="월세 예산 조절 (만 원)">
+          <input class="visually-hidden dial-input" id="budget-range" type="range" min="20" max="200" value="65" aria-label="월세 예산 조절 (만 원)" aria-describedby="budget-guide">
           <img class="dial-thumb" src="assets/figma/budget-circle-thumb.svg" width="31" height="31" alt="" draggable="false">
         </div>
       </div>
       <div class="page-actions budget-actions page-inner">
+        <p class="control-guide" id="budget-guide">다이얼을 돌리거나 가운데 금액을 직접 입력하세요.</p>
         <button class="button back" type="button" data-step="cover" aria-label="표지로"><span class="button-icon" aria-hidden="true">←</span></button>
-        <button class="button primary" type="button" data-step="rhythm" lang="en"><span class="button-label">NEXT</span><span class="button-icon" aria-hidden="true">↗</span></button>
+        <button class="button primary flow-action" type="button" data-step="rhythm"><span class="button-label">생활 취향 조율</span><span class="button-icon" aria-hidden="true">↗</span></button>
       </div>
     </section>
 
@@ -79,11 +80,14 @@
         <div class="rhythm-copy">
           <div class="page-heading">
             <h1 class="display-title" id="rhythm-title" lang="en">Equalizer</h1>
+            <p class="page-lede"><strong>내 일상에 중요한 것</strong>을 막대로 높여보세요. 다섯 가지 색이 섞여 내 색이 돼요.</p>
           </div>
-          <div class="rhythm-budget"><p>월세 예산</p><strong id="rhythm-budget-value">65</strong><span>만 원 / 월</span></div>
+          <button class="rhythm-budget" type="button" data-step="settings">
+            <span>월세 예산</span><span><strong id="rhythm-budget-value">65</strong>만 원</span><span class="edit-mark">수정 <span aria-hidden="true">↗</span></span>
+          </button>
           <figure class="tone-preview">
             <div class="tone-art" data-my-tone aria-hidden="true"></div>
-            <figcaption>내 색 미리보기</figcaption>
+            <figcaption>지금의 내 색</figcaption>
           </figure>
         </div>
         <div class="weight-controls">
@@ -94,7 +98,7 @@
         </div>
         <div class="page-actions rhythm-actions">
           <button class="button back" type="button" data-step="settings" aria-label="월세 예산으로"><span class="button-icon" aria-hidden="true">←</span></button>
-          <button class="button primary" type="button" data-step="cards" lang="en"><span class="button-label">NEXT</span><span class="button-icon" aria-hidden="true">↗</span></button>
+          <button class="button primary flow-action" type="button" data-step="cards"><span class="button-label">닮은 동네 보기</span><span class="button-icon" aria-hidden="true">↗</span></button>
         </div>
       </div>
     </section>
@@ -102,10 +106,10 @@
     <section class="screen recommendations" id="cards" aria-labelledby="cards-title" hidden>
       <div class="page-heading page-inner">
         <h1 class="display-title" id="cards-title" lang="en">My Tone</h1>
-        <p>내 색과 비슷한 순서로 서울 자치구를 살펴보세요.</p>
+        <p class="page-lede"><strong>내 색과 닮은 동네</strong>를 골라보세요. 카드를 뒤집으면 월세와 생활 지표를 볼 수 있어요.</p>
         <div class="page-actions">
           <button class="button back" type="button" data-step="rhythm" aria-label="생활 기준으로"><span class="button-icon" aria-hidden="true">←</span></button>
-          <button class="button primary" type="button" data-step="result" lang="en"><span class="button-label">NEXT</span><span class="button-icon" aria-hidden="true">↗</span></button>
+          <button class="button primary flow-action" type="button" data-step="result"><span class="button-label" id="compare-label">동네 비교</span><span class="button-icon" aria-hidden="true">↗</span></button>
         </div>
       </div>
       <div class="district-explorer page-inner">
@@ -118,7 +122,7 @@
             </div>
           </aside>
           <div class="ranked-districts">
-            <h2>추천 순위</h2>
+            <h2>내 색에 가까운 순서</h2>
             <ol class="district-cards" id="districts" aria-label="추천 자치구"></ol>
           </div>
         </div>
@@ -128,12 +132,16 @@
     <section class="screen result" id="result" aria-labelledby="result-title" hidden>
       <div class="page-heading page-inner">
         <h1 class="display-title" id="result-title" lang="en">Sound Check</h1>
-        <p>내 생활 기준과 <span data-district></span>의 강점을 색과 주파수로 비교해보세요.</p>
+        <p class="page-lede"><strong>나와 <span data-district></span>의 리듬</strong>이 어디서 닮고 달라지는지 살펴보세요.</p>
         <div class="page-actions">
           <button class="button back" type="button" data-step="cards" aria-label="자치구 추천으로"><span class="button-icon" aria-hidden="true">←</span></button>
-          <button class="button primary save" type="button" id="save" lang="en"><span class="button-label">SAVE</span></button>
+          <button class="button primary flow-action save" type="button" id="save"><span class="button-label">결과 저장</span></button>
         </div>
       </div>
+      <aside class="result-overview page-inner" aria-label="비교 요약">
+        <div><h2>한 달 월세</h2><p id="result-rent"></p></div>
+        <div id="result-priority"><h2>내가 가장 중시한 것</h2><p></p></div>
+      </aside>
       <section class="color-compare page-inner" aria-labelledby="color-title" data-color-mode="side">
         <div class="spectrum-heading">
           <h2 id="color-title">색 비교</h2>
@@ -189,14 +197,15 @@
         <div class="detail-grid" id="district-details"></div>
       </section>
       <div class="directory-link page-inner">
-        <button class="button primary" type="button" data-step="directory"><span class="button-label">전체 구 정보 보기</span><span class="button-icon" aria-hidden="true">↗</span></button>
+        <button class="button back flow-action edit-rhythm" type="button" data-step="rhythm">생활 취향 다시 조율</button>
+        <button class="button primary" type="button" data-step="directory"><span class="button-label">서울의 다른 동네 보기</span><span class="button-icon" aria-hidden="true">↗</span></button>
       </div>
     </section>
 
     <section class="screen directory" id="directory" aria-labelledby="directory-title" hidden>
       <div class="page-heading page-inner">
-        <h1 id="directory-title">전체 구 정보</h1>
-        <p>카드를 뒤집어 월세, 보증금, 대표 생활 지표를 확인해보세요.</p>
+        <h1 id="directory-title">서울의 동네들</h1>
+        <p class="page-lede"><strong>서울의 25개 자치구</strong>를 둘러보세요. 카드를 뒤집으면 동네의 생활 지표를 볼 수 있어요.</p>
         <div class="page-actions">
           <button class="button back directory-return" type="button" data-step="result">← 결과로 돌아가기</button>
         </div>
