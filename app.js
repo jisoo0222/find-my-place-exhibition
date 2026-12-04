@@ -11,21 +11,21 @@ const numberText = (value) => value.split(/(\d[\d,]*(?:\.\d+)?)/).map((part, i) 
 
 // The data file uses its original indicator order. Display it in the order of the Figma controls.
 const categories = [
-  { label: "교통·이동", sourceIndex: 3, profile: [0, .14, .33, .57, .82, 1, .95, .72, .45, .23, .09, 0],
+  { label: "교통·이동", examples: "역·정류소", sourceIndex: 3, profile: [0, .14, .33, .57, .82, 1, .95, .72, .45, .23, .09, 0],
     area: [0, .14, .28, .37, .68, .98, .93, .62, .33, .18, .08, 0] },
-  { label: "소비·상권", sourceIndex: 1, profile: [0, .15, .31, .57, .84, .98, .99, .77, .52, .28, .11, 0],
+  { label: "소비·상권", examples: "카페·상점", sourceIndex: 1, profile: [0, .15, .31, .57, .84, .98, .99, .77, .52, .28, .11, 0],
     area: [0, .13, .26, .39, .65, .98, .91, .65, .47, .32, .16, 0] },
-  { label: "의료·안전", sourceIndex: 2, profile: [0, .13, .31, .51, .80, .98, .92, .66, .51, .34, .11, 0],
+  { label: "의료·안전", examples: "병원·약국", sourceIndex: 2, profile: [0, .13, .31, .51, .80, .98, .92, .66, .51, .34, .11, 0],
     area: [0, .17, .37, .66, .91, 1, .78, .53, .57, .48, .22, 0] },
-  { label: "여가·문화", sourceIndex: 0, profile: [0, .12, .27, .57, .79, .87, .93, .96, .71, .49, .22, 0],
+  { label: "여가·문화", examples: "공원·문화 공간", sourceIndex: 0, profile: [0, .12, .27, .57, .79, .87, .93, .96, .71, .49, .22, 0],
     area: [0, .21, .42, .81, .98, .87, .78, .90, .95, .63, .25, 0] },
-  { label: "생활·편의", sourceIndex: 4, profile: [0, .16, .31, .50, .65, .82, .96, .92, .69, .46, .15, 0],
+  { label: "생활·편의", examples: "주민센터·주차장", sourceIndex: 4, profile: [0, .16, .31, .50, .65, .82, .96, .92, .69, .46, .15, 0],
     area: [0, .12, .34, .51, .67, .82, .94, 1, .89, .55, .22, 0] },
 ].map((category) => ({ ...category, colors: placePalettes[category.sourceIndex] }));
 
 const defaults = [30, 25, 20, 15, 10];
 const defaultBudget = 65;
-const screenNames = ["cover", "settings", "rhythm", "cards", "result", "directory"];
+const screenNames = ["cover", "intro", "settings", "rhythm", "cards", "result", "directory"];
 const budgetField = $("#budget");
 const budgetRange = $("#budget-range");
 const dial = $("#budget-dial");
@@ -56,6 +56,12 @@ let resultScroll;
 function gradient(colors) {
   return `linear-gradient(180deg, ${colors[0]}, ${colors[1]} 63%, ${colors[2]})`;
 }
+
+$("#intro-palette").innerHTML = categories.map(({ label, examples, colors }) =>
+  `<li style="--gradient:${gradient(colors)}">
+    <span class="palette-label"><i aria-hidden="true"></i>${label}</span>
+    <span class="palette-examples">${examples}</span>
+  </li>`).join("");
 
 // Rounding the largest remainders keeps the displayed percentages exactly at 100.
 function distribute(total, weights) {
@@ -946,7 +952,7 @@ function showScreen(next, focus = true) {
   screen = next;
   document.body.dataset.screen = next;
   $$(".screen").forEach((section) => { section.hidden = section.id !== next; });
-  $(".studio-header").hidden = next === "cover";
+  $(".studio-header").hidden = next === "cover" || next === "intro";
   $$(".studio-steps button").forEach((button) => {
     if (button.dataset.step === next || (next === "directory" && button.dataset.step === "result")) {
       button.setAttribute("aria-current", "step");
@@ -1104,6 +1110,7 @@ function navigate(next, updateUrl = false) {
   screenEntrance?.cancel();
   const root = document.documentElement;
   delete root.dataset.screenMotion;
+  delete root.dataset.openingMotion;
 
   if (updateUrl) {
     history.pushState(null, "", next === "cover" ? location.href.split("#")[0] : "#" + next);
@@ -1131,16 +1138,22 @@ function navigate(next, updateUrl = false) {
     return;
   }
 
+  const opening = (screen === "intro" && (next === "cover" || next === "settings")) ||
+    (next === "intro" && (screen === "cover" || screen === "settings"));
   root.dataset.screenMotion = forward ? "forward" : "back";
+  if (opening) root.dataset.openingMotion = "";
   const navigation = { destination: next, transition: null };
   screenNavigation = navigation;
   navigation.transition = document.startViewTransition(() => {
-    if (screenNavigation === navigation) showScreen(next);
+    if (screenNavigation !== navigation) return;
+    showScreen(next);
+    if (opening && next === "settings") renderBudgetWave(signalPhase);
   });
   const finish = () => {
     if (screenNavigation !== navigation) return;
     screenNavigation = null;
     delete root.dataset.screenMotion;
+    delete root.dataset.openingMotion;
   };
   navigation.transition.ready.catch(() => {});
   navigation.transition.finished.then(finish, finish);
