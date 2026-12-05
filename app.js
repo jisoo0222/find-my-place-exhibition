@@ -370,7 +370,7 @@ function renderCoverWave(now) {
 
   const { width: pixels, height: rows } = coverCanvas;
   const bands = Math.min(pixels, 192);
-  const phase = (now / 1000 * 1.2) % 1;
+  const phase = (now / 1000 * 1.06) % 1;
   const restHeight = rows / 1.18;
   ctx.clearRect(0, 0, pixels, rows);
   for (let i = 0; i < bands; i++) {
@@ -379,7 +379,7 @@ function renderCoverWave(now) {
     const angle = 2 * Math.PI * (phase - (i + .5) / bands * .95);
     const beat = Math.max(0, Math.cos(angle)) ** 3;
     const echo = Math.max(0, Math.cos(angle - Math.PI * .46)) ** 4;
-    const amplitude = restHeight * (.78 + .36 * beat + .12 * echo);
+    const amplitude = restHeight * (.82 + .29 * beat + .10 * echo);
     ctx.drawImage(coverArt, coverArt.width * left / pixels, 0, coverArt.width * (right - left) / pixels,
       coverArt.height, left, (rows - amplitude) / 2, right - left, amplitude);
   }
