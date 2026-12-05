@@ -335,7 +335,7 @@ Promise.all(coverImages.map((image) => image.decode())).then(() => {
   muted.height = artwork.height;
   const mutedContext = muted.getContext("2d");
   if (mutedContext) {
-    mutedContext.filter = "grayscale(.92)";
+    mutedContext.filter = "grayscale(1) brightness(.83)";
     mutedContext.drawImage(artwork, 0, 0);
     introArt = muted;
   }
@@ -519,10 +519,10 @@ function budgetWaveHeight(t, height, phase) {
   return sampleWave(t * graphWidth, coverPeaks, "profile", gain) * (1 + .04 * travelingWave(t, phase));
 }
 
-function paintBudgetWave({ ctx, width, height }, phase, geometry = budgetWaveGeometry(width)) {
+function paintBudgetFallback({ ctx, width, height }, phase) {
   const center = height * .5;
   const plotLeft = width * .014;
-  const { span, count } = geometry;
+  const { span, count } = budgetWaveGeometry(width);
   const plotWidth = width * span;
   ctx.beginPath();
   for (let i = 0; i < count; i++) {
@@ -538,12 +538,33 @@ function paintBudgetWave({ ctx, width, height }, phase, geometry = budgetWaveGeo
   ctx.stroke();
 }
 
+function paintBudgetWave(drawing, phase, join = null) {
+  const artwork = introArt ?? openingArt;
+  if (!artwork) {
+    paintBudgetFallback(drawing, phase);
+    return;
+  }
+
+  const { ctx, height } = drawing;
+  const width = drawing.width * (drawing.width < 420 ? .96 : .91);
+  const fullHeight = height * (.16 + .80 * budgetIntensity);
+  const bands = 128;
+  for (let i = 0; i < bands; i++) {
+    const position = (i + .5) / bands;
+    const connection = join ? join.weight * (1 - smoothStep(clamp(position / .2, 0, 1))) : 0;
+    const amplitude = mix(fullHeight, join?.height ?? fullHeight, connection) * (1 + .075 * travelingWave(position, phase));
+    const y = (height - amplitude) / 2 + connection * (join?.centerOffset ?? 0);
+    ctx.drawImage(artwork, artwork.width * i / bands, 0, artwork.width / bands, artwork.height,
+      width * i / bands, y, width / bands, amplitude);
+  }
+}
+
 function renderBudgetWave(phase) {
   const drawing = waveDrawing(budgetCanvas);
   if (drawing) paintBudgetWave(drawing, phase);
 }
 
-function paintRhythmWave({ ctx, width, height }, elapsed, animate, handoff = null, form = 1) {
+function paintRhythmWave({ ctx, width, height }, elapsed, animate) {
   const opacity = ctx.globalAlpha;
   const response = animate ? 1 - Math.exp(-elapsed / 64) : 1;
   displayedShares = displayedShares.map((value, i) =>
@@ -551,50 +572,35 @@ function paintRhythmWave({ ctx, width, height }, elapsed, animate, handoff = nul
   const amplitudes = displayedShares.map((value) => (value / 100) ** .32);
   const strength = height * (.25 + budgetIntensity * .66);
   const paint = waveGradient(ctx, 0, width, spectrumColorStops(equalizerInks));
-  const rhythmCount = Math.max(42, Math.round((handoff?.to.width ?? width) / 5.8));
-  const { span, count: budgetCount } = handoff?.budgetGeometry ?? { span: 1, count: rhythmCount };
-  const count = Math.max(rhythmCount, budgetCount);
-  const originalHalfWidth = (1.5 + budgetIntensity * .2) / 2;
-  const base = mix(originalHalfWidth, width / rhythmCount * .31, form);
-  const mid = mix(originalHalfWidth, width / rhythmCount * .1364, form);
-  const tip = originalHalfWidth * (1 - form);
+  const count = Math.max(42, Math.round(width / 5.8));
+  const base = width / count * .31;
+  const mid = width / count * .1364;
   ctx.beginPath();
   for (let j = 0; j < count; j++) {
-    const position = (j + .5) / count;
-    const t = (Math.floor(position * rhythmCount) + .5) / rhythmCount;
+    const t = (j + .5) / count;
     const envelope = sampleWave(t * graphWidth, amplitudes, "profile", strength);
     const swell = animate ? 1 + .085 * travelingWave(t, signalPhase) : 1;
     const bar = Math.min(height * .98, envelope * swell);
-    const origin = (Math.floor(position * budgetCount) + .5) / budgetCount;
-    const amplitude = form < 1 ? budgetWaveHeight(origin, height, signalPhase) : 0;
-    const x = width * mix(.014 + origin * span, t, form);
-    const top = mix(height / 2 - amplitude, height - bar, form);
-    const bottom = mix(height / 2 + amplitude, height, form);
-    if (bottom - top < .35) continue;
-    const waist = mix(top, bottom, .47);
-    ctx.moveTo(x + tip, top);
-    ctx.quadraticCurveTo(x + mid, waist, x + base, bottom);
-    ctx.lineTo(x - base, bottom);
-    ctx.quadraticCurveTo(x - mid, waist, x - tip, top);
+    if (bar < .35) continue;
+    const x = width * t;
+    const top = height - bar;
+    const waist = mix(top, height, .47);
+    ctx.moveTo(x, top);
+    ctx.quadraticCurveTo(x + mid, waist, x + base, height);
+    ctx.lineTo(x - base, height);
+    ctx.quadraticCurveTo(x - mid, waist, x, top);
     ctx.closePath();
   }
 
   ctx.save();
-  if (form < 1) {
-    ctx.globalAlpha = (1 - form) * opacity;
-    ctx.fillStyle = waveGradient(ctx, width * .014, width * span, budgetWaveStops);
-    ctx.fill();
-    ctx.globalCompositeOperation = "lighter";
-  }
-  ctx.globalAlpha = form * opacity;
   ctx.fillStyle = paint;
   ctx.fill();
   ctx.restore();
 
   ctx.save();
   const verticalFade = ctx.createLinearGradient(0, 0, 0, height);
-  verticalFade.addColorStop(0, `rgba(0, 0, 0, ${mix(1, .2, form)})`);
-  verticalFade.addColorStop(.6, `rgba(0, 0, 0, ${mix(1, 2 / 3, form)})`);
+  verticalFade.addColorStop(0, "rgba(0, 0, 0, .2)");
+  verticalFade.addColorStop(.6, "rgba(0, 0, 0, .6667)");
   verticalFade.addColorStop(1, "#000");
   ctx.globalCompositeOperation = "destination-in";
   ctx.globalAlpha = 1;
@@ -604,7 +610,7 @@ function paintRhythmWave({ ctx, width, height }, elapsed, animate, handoff = nul
 
   ctx.save();
   ctx.fillStyle = paint;
-  ctx.globalAlpha = .62 * form * opacity;
+  ctx.globalAlpha = .62 * opacity;
   ctx.fillRect(0, height - 1, width, 1);
   ctx.restore();
 }
@@ -1155,10 +1161,10 @@ let budgetHandoff = null;
 let rhythmHandoff = null;
 let toneHandoff = null;
 const coverScreen = $("#cover");
+const stage = coverScreen.parentElement;
 const budgetScreen = $("#settings");
 const coverFlowWave = $("#cover-flow-wave");
 const studioHeader = $(".studio-header");
-const budgetInterface = $$(".page-heading, .budget-dial, .budget-actions", budgetScreen);
 const rhythmScreen = $("#rhythm");
 const rhythmInterface = $$(".rhythm-copy, .weights, .rhythm-actions", rhythmScreen);
 const rhythmTraces = $(".rhythm-traces", rhythmScreen);
@@ -1171,6 +1177,7 @@ const toneAlbum = $(".album-art");
 const smoothStep = (progress) => progress * progress * (3 - 2 * progress);
 
 function carryCoverToBudget() {
+  window.scrollTo(0, 0);
   const from = coverCanvas.getBoundingClientRect();
   if (!from.width || !from.height) {
     showScreen("settings");
@@ -1179,24 +1186,25 @@ function carryCoverToBudget() {
 
   budgetScreen.dataset.coverArrival = "";
   showScreen("settings", false);
-  studioHeader.hidden = true;
-  window.scrollTo(0, 0);
+  budgetScreen.prepend(studioHeader);
+  budgetScreen.inert = true;
   coverScreen.dataset.outgoing = "";
   coverScreen.inert = true;
   coverScreen.hidden = false;
   coverFlowWave.hidden = false;
 
   const to = budgetCanvas.parentElement.getBoundingClientRect();
+  const sheetWidth = budgetScreen.getBoundingClientRect().width;
   const { width, height } = coverFlowWave.getBoundingClientRect();
   const maxResolution = Math.min(2, Math.sqrt(3_200_000 / (width * height)));
   sizeWaveCanvas(coverFlowWave, width, height, maxResolution);
   const start = performance.now();
-  budgetHandoff = { from, to, width, height, start };
+  budgetHandoff = { from, to, width, height, start, sheetWidth };
   renderBudgetHandoff(start);
 }
 
 function renderBudgetHandoff(now) {
-  const { from, to, width, height, start } = budgetHandoff;
+  const { from, to, width, height, start, sheetWidth } = budgetHandoff;
   const progress = clamp((now - start) / 760, 0, 1);
   signalPhase = (now / 1000 * coverTempo) % 1;
   if (progress === 1) {
@@ -1206,21 +1214,35 @@ function renderBudgetHandoff(now) {
   }
 
   const move = smoothStep(progress);
-  const blend = smoothStep(clamp((progress - .22) / .78, 0, 1));
   coverScreen.style.transform = `translateX(${-100 * move}%)`;
+  const incoming = `translateX(${100 * (1 - move)}%)`;
+  budgetScreen.style.transform = incoming;
   renderOpeningWave(coverCanvas, now);
   const drawing = clearWave(coverFlowWave, width, height);
   if (!drawing) return;
   const { ctx } = drawing;
-  const waveWidth = mix(from.width, to.width, move);
-  const waveHeight = mix(from.height, to.height, move);
-  const bend = Math.sin(Math.PI * move) * Math.min(52, width * .1);
+  const seam = sheetWidth * (1 - move);
+
+  // Both halves of the signal move with their panels and meet at the same edge.
   ctx.save();
-  ctx.translate(mix(from.left, to.left, move) + bend, mix(from.top, to.top, move));
-  ctx.globalAlpha = 1 - blend;
-  ctx.drawImage(coverCanvas, 0, 0, waveWidth, waveHeight);
-  ctx.globalAlpha = blend;
-  paintBudgetWave({ ctx, width: waveWidth, height: waveHeight }, signalPhase);
+  ctx.beginPath();
+  ctx.rect(0, 0, seam, height);
+  ctx.clip();
+  ctx.drawImage(coverCanvas, from.left + seam - sheetWidth, from.top, from.width, from.height);
+  ctx.restore();
+
+  const landing = smoothStep(clamp((progress - .76) / .24, 0, 1));
+  const left = to.left * landing;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(seam, 0, Math.max(0, width - seam), height);
+  ctx.clip();
+  ctx.translate(seam + left, to.top);
+  paintBudgetWave({ ctx, width: to.right - left, height: to.height }, signalPhase, {
+    weight: 1 - landing,
+    centerOffset: (from.top + from.height / 2) - (to.top + to.height / 2),
+    height: from.height / 1.3,
+  });
   ctx.restore();
 }
 
@@ -1232,19 +1254,27 @@ function finishBudgetHandoff(reveal = false) {
   coverScreen.style.removeProperty("transform");
   delete coverScreen.dataset.outgoing;
   delete budgetScreen.dataset.coverArrival;
+  budgetScreen.inert = false;
+  budgetScreen.style.removeProperty("transform");
+  stage.before(studioHeader);
   coverFlowWave.hidden = true;
-  studioHeader.hidden = false;
   renderBudgetWave(motionPreference.matches ? .17 : signalPhase);
-  if (reveal) revealScreen(budgetScreen, budgetInterface, 32);
+  if (reveal) {
+    const heading = $("h1", budgetScreen);
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
 }
 
 function carryRhythmToEqualizer() {
-  const introCanvas = screen === "intro" ? openingWaves.intro : null;
-  const from = (introCanvas ?? budgetCanvas).getBoundingClientRect();
-  if (!from.width || !from.height || (introCanvas && !introCanvas.parentElement.hasAttribute("data-beat"))) {
+  const fromIntro = screen === "intro";
+  const sourceCanvas = fromIntro ? openingWaves.intro : budgetCanvas;
+  const from = sourceCanvas.getBoundingClientRect();
+  if (!from.width || !from.height || (fromIntro && !sourceCanvas.parentElement.hasAttribute("data-beat"))) {
     showScreen("rhythm");
     return;
   }
+  if (!fromIntro) renderBudgetWave(signalPhase);
 
   rhythmScreen.dataset.waveInFlight = "travel";
   showScreen("rhythm", false);
@@ -1255,8 +1285,7 @@ function carryRhythmToEqualizer() {
   const bufferHeight = Math.max(from.height, to.height);
   const start = performance.now();
   rhythmHandoff = {
-    from, to, start, bufferWidth, bufferHeight, scale, scrollY: window.scrollY, introCanvas,
-    budgetGeometry: budgetWaveGeometry(from.width),
+    from, to, start, bufferWidth, bufferHeight, scale, scrollY: window.scrollY, sourceCanvas,
   };
   rhythmCanvas.style.width = `${bufferWidth / scale}px`;
   rhythmCanvas.style.height = `${bufferHeight / scale}px`;
@@ -1266,7 +1295,7 @@ function carryRhythmToEqualizer() {
 
 function renderRhythmHandoff(now, elapsed) {
   const handoff = rhythmHandoff;
-  const { from, to, start, bufferWidth, bufferHeight, scale, scrollY, budgetGeometry } = handoff;
+  const { from, to, start, bufferWidth, bufferHeight, scale, scrollY, sourceCanvas } = handoff;
   const age = now - start;
   if (age >= waveTravelDuration + tuningDuration) {
     finishRhythmHandoff(true);
@@ -1289,19 +1318,13 @@ function renderRhythmHandoff(now, elapsed) {
 
   const drawing = clearWave(rhythmCanvas, width, height);
   if (!drawing) return;
-  if (handoff.introCanvas) {
-    const { ctx } = drawing;
-    ctx.save();
-    ctx.globalAlpha = form;
-    paintRhythmWave(drawing, elapsed, true);
-    ctx.globalAlpha = 1 - form;
-    ctx.drawImage(handoff.introCanvas, 0, 0, width, height);
-    ctx.restore();
-  } else if (form === 0) {
-    paintBudgetWave(drawing, signalPhase, budgetGeometry);
-  } else {
-    paintRhythmWave(drawing, elapsed, true, handoff, form);
-  }
+  const { ctx } = drawing;
+  ctx.save();
+  ctx.globalAlpha = form;
+  paintRhythmWave(drawing, elapsed, true);
+  ctx.globalAlpha = 1 - form;
+  ctx.drawImage(sourceCanvas, 0, 0, width, height);
+  ctx.restore();
 }
 
 function revealRhythmConnections() {
@@ -1375,12 +1398,9 @@ function finishToneHandoff(reveal) {
   if (reveal) revealScreen(recommendationsScreen, recommendationsInterface);
 }
 
-function revealScreen(section, parts, horizontal = 0) {
+function revealScreen(section, parts) {
   if (!motionPreference.matches) {
-    const frames = horizontal ? [
-      { opacity: 0, transform: `translateX(${horizontal}px)` }, { opacity: 1, transform: "none" },
-    ] : [{ opacity: 0 }, { opacity: 1 }];
-    parts.forEach((part) => part.animate(frames, {
+    parts.forEach((part) => part.animate([{ opacity: 0 }, { opacity: 1 }], {
       delay: 65, duration: 240, easing: "ease-out", fill: "backwards",
     }));
   }
