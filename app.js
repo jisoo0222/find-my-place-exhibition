@@ -422,13 +422,11 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches) {
   const bands = Math.min(pixels, 192);
   const onCover = canvas === coverCanvas;
   const artwork = onCover ? openingArt : (introArt ?? openingArt);
-  const phase = animate ? (now / 1000 * (onCover ? coverTempo : .94)) % 1 : .17;
-  const sway = onCover && animate ? .036 * Math.sin(Math.PI * now / 1000 * coverTempo) : 0;
-  const intensity = onCover ? 1 : .76;
-  const restHeight = rows / 1.18 * (onCover ? 1 : .64 + .36 * budgetIntensity);
+  const seconds = now / 1000;
+  const phase = animate ? (seconds * (onCover ? coverTempo : .94)) % 1 : .17;
+  const restHeight = onCover ? rows / 1.3 : rows / 1.18 * (.64 + .36 * budgetIntensity);
   if (!onCover) advanceRhythmPreview(now, animate);
   ctx.clearRect(0, 0, pixels, rows);
-  let sourceLeft = 0;
   for (let i = 0; i < bands; i++) {
     const left = Math.round(pixels * i / bands);
     const right = Math.round(pixels * (i + 1) / bands);
@@ -439,13 +437,17 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches) {
     const band = position * categories.length;
     const index = Math.floor(band);
     const lift = onCover || !animate ? 0 : .19 * previewLevels[index] * interpolate(categories[index].profile, band - index);
-    const amplitude = restHeight * Math.min(1.18, 1 + intensity * (-.18 + .29 * beat + .10 * echo) + lift);
-    const edge = right / pixels;
-    // Taper the sideways motion to zero at both edges of the cover.
-    const sourceRight = artwork.width * (edge + sway * Math.sin(Math.PI * edge) ** 2);
-    ctx.drawImage(artwork, sourceLeft, 0, sourceRight - sourceLeft, artwork.height,
-      left, (rows - amplitude) / 2, right - left, amplitude);
-    sourceLeft = sourceRight;
+    let heightRatio = Math.min(1.18, 1 + .76 * (-.18 + .29 * beat + .10 * echo) + lift);
+    let verticalOffset = 0;
+    if (onCover && animate) {
+      const swell = travelingWave(position * 1.45 + .2, seconds * .32);
+      const drift = travelingWave(-position * 2.1, seconds * .23);
+      heightRatio = Math.min(1.2, .89 + .18 * beat + .055 * echo + .115 * swell + .045 * drift);
+      verticalOffset = restHeight * (.034 * swell + .012 * drift) * 4 * position * (1 - position);
+    }
+    const amplitude = restHeight * heightRatio;
+    ctx.drawImage(artwork, artwork.width * left / pixels, 0, artwork.width * (right - left) / pixels,
+      artwork.height, left, (rows - amplitude) / 2 + verticalOffset, right - left, amplitude);
   }
   if (!onCover) paintPreviewColors(ctx, pixels, rows);
   canvas.parentElement.toggleAttribute("data-beat", true);

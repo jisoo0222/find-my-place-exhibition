@@ -303,6 +303,7 @@ img { display: block; }
   translate: 0 -50%;
   visibility: hidden;
 }
+#cover-wave { height: calc(var(--wave-height) * 2.6); }
 .cover-signal[data-beat] { animation: none; }
 .cover-signal[data-beat] img { visibility: hidden; }
 .cover-signal[data-beat] .opening-wave-canvas { visibility: visible; }
