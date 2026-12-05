@@ -279,7 +279,7 @@ img { display: block; }
 /* Overlap the mirrored edges to cover rounding during scaling at fractional zoom. */
 .cover-signal img:first-of-type { bottom: -1px; }
 .cover-signal img:last-child { top: -1px; scale: 1 -1; }
-#cover-wave {
+.opening-wave-canvas {
   position: absolute;
   inset: 0 0 auto;
   width: 100%;
@@ -290,7 +290,7 @@ img { display: block; }
 @media (prefers-reduced-motion: no-preference) {
   .cover-signal[data-beat] { animation: none; }
   .cover-signal[data-beat] img { visibility: hidden; }
-  .cover-signal[data-beat] #cover-wave { visibility: visible; }
+  .cover-signal[data-beat] .opening-wave-canvas { visibility: visible; }
 }
 @keyframes cover-breathe {
   0%, 100% { scale: 1 1; }
@@ -368,6 +368,7 @@ img { display: block; }
   justify-items: center;
   align-content: start;
   gap: 3px;
+  animation: intro-reveal 480ms cubic-bezier(.22, .61, .36, 1) var(--palette-delay) both;
 }
 .palette-label {
   display: inline-flex;
@@ -578,14 +579,6 @@ img { display: block; }
   height: calc(var(--thumb-size) / 2 + (100% - var(--thumb-size)) * var(--ratio));
   border-radius: 999px;
   background: var(--gradient);
-}
-.weight-track::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: calc((100% - var(--thumb-size)) * (1 - var(--cap)));
-  background: #f6f7fa;
-  opacity: .64;
 }
 .weight-marks { display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding-block: calc(var(--thumb-size) / 2); }
 .weight-marks i { width: 3px; height: 3px; border-radius: 50%; background: #506075; }
@@ -1125,7 +1118,6 @@ img { display: block; }
   word-break: keep-all;
   pointer-events: none;
 }
-[data-screen="rhythm"] .status { bottom: clamp(68px, 11svh, 104px); }
 
 @media (min-width: 1441px) {
   :is(.cover, .budget-screen, .rhythm, .recommendations) > .page-inner {
@@ -1401,7 +1393,7 @@ img { display: block; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
-  .cover-signal, .intro-heading, .intro-summary { animation: none; }
+  .cover-signal, .intro-heading, .intro-summary, .intro-palette li { animation: none; }
   :root[data-screen-motion]::view-transition-group(root),
   :root[data-screen-motion]::view-transition-old(root),
   :root[data-screen-motion]::view-transition-new(root) { animation: none; }

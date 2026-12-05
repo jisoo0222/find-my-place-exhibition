@@ -32,7 +32,7 @@ const dial = $("#budget-dial");
 const minBudget = Number(budgetRange.min);
 const maxBudget = Number(budgetRange.max);
 const coverCanvas = $("#cover-wave");
-const coverSignal = coverCanvas.parentElement;
+const openingWaves = { cover: coverCanvas, intro: $("#intro-wave-canvas") };
 const budgetCanvas = $("#budget-wave");
 const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 const weightBox = $("#weights");
@@ -59,8 +59,8 @@ function gradient(colors) {
   return `linear-gradient(180deg, ${colors[0]}, ${colors[1]} 63%, ${colors[2]})`;
 }
 
-$("#intro-palette").innerHTML = categories.map(({ label, examples, colors }) =>
-  `<li style="--gradient:${gradient(colors)}">
+$("#intro-palette").innerHTML = categories.map(({ label, examples, colors }, i) =>
+  `<li style="--gradient:${gradient(colors)};--palette-delay:${260 + i * 95}ms">
     <span class="palette-label"><i aria-hidden="true"></i>${label}</span>
     <span class="palette-examples">${examples}</span>
   </li>`).join("");
@@ -228,21 +228,32 @@ weightBox.innerHTML = categories.map(({ label, colors }) => `
 `).join("");
 
 const weightRows = $$(".weight", weightBox);
+let adjustedWeight = -1;
+let referenceShares = shares;
 
-function remainingShare() {
-  return 100 - shares.reduce((sum, value) => sum + value, 0);
+// Assign each percentage point in the same order as the available total changes.
+// That way raising one slider never rounds another one upward.
+function distributeSliderShares(total, weights) {
+  const ratios = weights.some(Boolean) ? weights : weights.map(() => 1);
+  const values = weights.map(() => 0);
+  for (let point = 0; point < total; point++) {
+    let next = 0;
+    for (let i = 1; i < ratios.length; i++) {
+      if (ratios[i] / (values[i] + .5) > ratios[next] / (values[next] + .5)) next = i;
+    }
+    values[next]++;
+  }
+  return values;
 }
 
 function updateWeights() {
-  const remaining = remainingShare();
   weightRows.forEach((row, i) => {
     const value = shares[i];
     const input = $("input", row);
     row.style.setProperty("--ratio", value / 100);
-    row.style.setProperty("--cap", (value + remaining) / 100);
     $(".allocation", row).textContent = `${value}%`;
     input.value = value;
-    input.setAttribute("aria-valuetext", `${value}%, 현재 ${value + remaining}%까지 조절 가능`);
+    input.setAttribute("aria-valuetext", `${value}%`);
   });
   updateMyTone();
   scheduleSignalFrame();
@@ -250,13 +261,15 @@ function updateWeights() {
 
 weightRows.forEach((row, i) => {
   $("input", row).addEventListener("input", (event) => {
-    const requested = Number(event.target.value);
-    const value = clamp(requested, 0, shares[i] + remainingShare());
-    event.target.value = value;
-    if (requested > value) showNotice("더 높이려면 다른 항목의 막대를 조금 내려보세요.");
+    const value = Number(event.target.value);
     if (value === shares[i]) return;
-    if (requested === value) $("#status").hidden = true;
-    shares[i] = value;
+    if (adjustedWeight !== i) {
+      adjustedWeight = i;
+      referenceShares = shares;
+    }
+    const others = referenceShares.filter((_, index) => index !== i);
+    shares = distributeSliderShares(100 - value, others);
+    shares.splice(i, 0, value);
     selectedByUser = false;
     currentFlips.clear();
     updateWeights();
@@ -291,10 +304,10 @@ const budgetWaveStops = [
 ];
 const mix = (start, end, progress) => start + (end - start) * progress;
 
-let coverArt;
-let coverVisible = false;
-let lastCoverPaint = -Infinity;
-const coverImages = $$("img", coverSignal);
+let openingArt;
+let lastOpeningPaint = -Infinity;
+const visibleOpeningWaves = new Set();
+const coverImages = $$("img", coverCanvas.parentElement);
 
 Promise.all(coverImages.map((image) => image.decode())).then(() => {
   const [upper, lower] = coverImages;
@@ -308,20 +321,24 @@ Promise.all(coverImages.map((image) => image.decode())).then(() => {
   ctx.translate(0, artwork.height);
   ctx.scale(1, -1);
   ctx.drawImage(lower, 0, 0);
-  coverArt = artwork;
+  openingArt = artwork;
   scheduleSignalFrame();
 }).catch(() => {
   // Keep the image-based cover if the browser cannot prepare the animation.
 });
 
-new IntersectionObserver(([entry]) => {
-  coverVisible = entry.isIntersecting;
-  if (coverVisible) scheduleSignalFrame();
-}).observe(coverSignal.parentElement);
+const openingWaveVisibility = new IntersectionObserver((entries) => {
+  entries.forEach(({ target, isIntersecting }) => {
+    if (isIntersecting) visibleOpeningWaves.add(target);
+    else visibleOpeningWaves.delete(target);
+  });
+  scheduleSignalFrame();
+});
+Object.values(openingWaves).forEach((canvas) => openingWaveVisibility.observe(canvas));
 
 function shouldRenderSignal() {
   return !document.hidden && (screen === "settings" || screen === "rhythm" ||
-    (screen === "cover" && coverVisible && coverArt && !motionPreference.matches));
+    (openingArt && visibleOpeningWaves.has(openingWaves[screen]) && !motionPreference.matches));
 }
 
 function scheduleSignalFrame() {
@@ -357,20 +374,22 @@ function waveDrawing(canvas) {
   return clearWave(canvas, width, height);
 }
 
-function renderCoverWave(now) {
-  if (now - lastCoverPaint < 30) return;
-  lastCoverPaint = now;
+function renderOpeningWave(canvas, now) {
+  if (now - lastOpeningPaint < 30) return;
+  lastOpeningPaint = now;
 
-  const { width, height } = coverCanvas.getBoundingClientRect();
+  const { width, height } = canvas.getBoundingClientRect();
   if (!width || !height) return;
   const maxResolution = Math.min(2, Math.sqrt(3_200_000 / (width * height)));
-  sizeWaveCanvas(coverCanvas, width, height, maxResolution);
-  const ctx = coverCanvas.getContext("2d");
+  sizeWaveCanvas(canvas, width, height, maxResolution);
+  const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
-  const { width: pixels, height: rows } = coverCanvas;
+  const { width: pixels, height: rows } = canvas;
   const bands = Math.min(pixels, 192);
-  const phase = (now / 1000 * 1.06) % 1;
+  const onCover = canvas === coverCanvas;
+  const phase = (now / 1000 * (onCover ? 1.06 : .94)) % 1;
+  const intensity = onCover ? 1 : .76;
   const restHeight = rows / 1.18;
   ctx.clearRect(0, 0, pixels, rows);
   for (let i = 0; i < bands; i++) {
@@ -379,11 +398,11 @@ function renderCoverWave(now) {
     const angle = 2 * Math.PI * (phase - (i + .5) / bands * .95);
     const beat = Math.max(0, Math.cos(angle)) ** 3;
     const echo = Math.max(0, Math.cos(angle - Math.PI * .46)) ** 4;
-    const amplitude = restHeight * (.82 + .29 * beat + .10 * echo);
-    ctx.drawImage(coverArt, coverArt.width * left / pixels, 0, coverArt.width * (right - left) / pixels,
-      coverArt.height, left, (rows - amplitude) / 2, right - left, amplitude);
+    const amplitude = restHeight * (1 + intensity * (-.18 + .29 * beat + .10 * echo));
+    ctx.drawImage(openingArt, openingArt.width * left / pixels, 0, openingArt.width * (right - left) / pixels,
+      openingArt.height, left, (rows - amplitude) / 2, right - left, amplitude);
   }
-  coverSignal.toggleAttribute("data-beat", true);
+  canvas.parentElement.toggleAttribute("data-beat", true);
 }
 
 function renderSignalFrame(now) {
@@ -392,8 +411,9 @@ function renderSignalFrame(now) {
     signalTime = null;
     return;
   }
-  if (screen === "cover") {
-    renderCoverWave(now);
+  const openingWave = openingWaves[screen];
+  if (openingWave) {
+    renderOpeningWave(openingWave, now);
     scheduleSignalFrame();
     return;
   }
@@ -623,26 +643,22 @@ function displayColor([light, a, b]) {
 
 const toneOrder = [2, 0, 4, 3, 1];
 const paletteLab = categories.map(({ colors }) => colors.map((color) => perceptualColor(rgbChannels(color))));
-const paperLab = perceptualColor(rgbChannels("#e9edf5"));
 const colorHex = (rgb) => "#" + rgb.map((channel) => Math.round(channel * 255).toString(16).padStart(2, "0")).join("");
 
 function updateMyTone() {
-  const total = 100 - remainingShare();
   let position = 0;
   const zones = toneOrder.filter((i) => shares[i] > 0).map((i) => {
     const start = position;
-    position += shares[i] / total;
+    position += shares[i] / 100;
     const [light, middle, dark] = paletteLab[i];
     return { start, end: position, light, middle: i === 0 || i === 4 ? dark : middle, dark };
   });
-  const strength = (total / 100) ** .24;
   const feather = .15;
   const edge = (distance) => {
     const t = clamp((distance + feather) / (2 * feather), 0, 1);
     return t * t * (3 - 2 * t);
   };
   const sample = (y) => {
-    if (!zones.length) return displayColor(paperLab);
     const paint = [0, 0, 0];
     zones.forEach(({ start, end, light, middle, dark }, i) => {
       const mask = (i === 0 ? 1 : edge(y - start)) - (i === zones.length - 1 ? 0 : edge(y - end));
@@ -652,7 +668,7 @@ function updateMyTone() {
         paint[k] += mask * (middle[k] + (light[k] - middle[k]) * highlight + (dark[k] - middle[k]) * depth);
       }
     });
-    return displayColor(paint.map((channel, i) => paperLab[i] + (channel - paperLab[i]) * strength));
+    return displayColor(paint);
   };
   const stops = Array.from({ length: 33 }, (_, i) => `${colorHex(sample(i / 32))} ${i / 32 * 100}%`);
   const glow = tint(colorHex(sample(.55)), "#f6f2ff", .46);
@@ -1235,14 +1251,14 @@ window.addEventListener("hashchange", () => navigate(screenFromUrl()));
 
 $("#save").addEventListener("click", () => {
   const place = districts[selectedDistrict ?? recommendedPlaces()[0].index];
-  const allocations = distribute(budget, [...shares, remainingShare()]);
+  const allocations = distribute(budget, shares);
   const detail = regionIndicators(place);
   const result = {
     "이름": "My Place",
     "월세 예산 (만원)": budget,
     "생활 요소 (%)": Object.fromEntries(categories.map(({ label }, i) => [label, shares[i]])),
     "생활 요소 배분 (만원)": Object.fromEntries(categories.map(({ label }, i) => [label, allocations[i]])),
-    "미배분 예산 (만원)": allocations.at(-1),
+    "미배분 예산 (만원)": 0,
     "비교 지역": place.name,
     "비교 지역 월세 (만원)": place.rent,
     "예산 대비 지역 월세 차이 (만원)": place.rent - budget,
