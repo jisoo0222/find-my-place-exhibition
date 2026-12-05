@@ -31,6 +31,8 @@ const budgetRange = $("#budget-range");
 const dial = $("#budget-dial");
 const minBudget = Number(budgetRange.min);
 const maxBudget = Number(budgetRange.max);
+const coverCanvas = $("#cover-wave");
+const coverSignal = coverCanvas.parentElement;
 const budgetCanvas = $("#budget-wave");
 const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 const weightBox = $("#weights");
@@ -289,8 +291,41 @@ const budgetWaveStops = [
 ];
 const mix = (start, end, progress) => start + (end - start) * progress;
 
+let coverArt;
+let coverVisible = false;
+let lastCoverPaint = -Infinity;
+const coverImages = $$("img", coverSignal);
+
+Promise.all(coverImages.map((image) => image.decode())).then(() => {
+  const [upper, lower] = coverImages;
+  const artwork = document.createElement("canvas");
+  artwork.width = upper.naturalWidth;
+  // Join the halves before animating so fractional scaling cannot expose a seam.
+  artwork.height = upper.naturalHeight + lower.naturalHeight - 4;
+  const ctx = artwork.getContext("2d");
+  if (!ctx) return;
+  ctx.drawImage(upper, 0, 0);
+  ctx.translate(0, artwork.height);
+  ctx.scale(1, -1);
+  ctx.drawImage(lower, 0, 0);
+  coverArt = artwork;
+  scheduleSignalFrame();
+}).catch(() => {
+  // Keep the image-based cover if the browser cannot prepare the animation.
+});
+
+new IntersectionObserver(([entry]) => {
+  coverVisible = entry.isIntersecting;
+  if (coverVisible) scheduleSignalFrame();
+}).observe(coverSignal.parentElement);
+
+function shouldRenderSignal() {
+  return !document.hidden && (screen === "settings" || screen === "rhythm" ||
+    (screen === "cover" && coverVisible && coverArt && !motionPreference.matches));
+}
+
 function scheduleSignalFrame() {
-  if ((screen === "settings" || screen === "rhythm") && !document.hidden && !signalFrame) {
+  if (shouldRenderSignal() && !signalFrame) {
     signalFrame = requestAnimationFrame(renderSignalFrame);
   }
 }
@@ -299,8 +334,8 @@ function travelingWave(position, phase) {
   return Math.cos(2 * Math.PI * (phase - position));
 }
 
-function sizeWaveCanvas(canvas, width, height) {
-  const resolution = Math.min(window.devicePixelRatio || 1, 2);
+function sizeWaveCanvas(canvas, width, height, maxResolution = 2) {
+  const resolution = Math.min(window.devicePixelRatio || 1, maxResolution);
   const pixelWidth = Math.round(width * resolution);
   const pixelHeight = Math.round(height * resolution);
   if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
@@ -322,10 +357,44 @@ function waveDrawing(canvas) {
   return clearWave(canvas, width, height);
 }
 
+function renderCoverWave(now) {
+  if (now - lastCoverPaint < 30) return;
+  lastCoverPaint = now;
+
+  const { width, height } = coverCanvas.getBoundingClientRect();
+  if (!width || !height) return;
+  const maxResolution = Math.min(2, Math.sqrt(3_200_000 / (width * height)));
+  sizeWaveCanvas(coverCanvas, width, height, maxResolution);
+  const ctx = coverCanvas.getContext("2d");
+  if (!ctx) return;
+
+  const { width: pixels, height: rows } = coverCanvas;
+  const bands = Math.min(pixels, 192);
+  const phase = (now / 1000 * 1.2) % 1;
+  const restHeight = rows / 1.18;
+  ctx.clearRect(0, 0, pixels, rows);
+  for (let i = 0; i < bands; i++) {
+    const left = Math.round(pixels * i / bands);
+    const right = Math.round(pixels * (i + 1) / bands);
+    const angle = 2 * Math.PI * (phase - (i + .5) / bands * .95);
+    const beat = Math.max(0, Math.cos(angle)) ** 3;
+    const echo = Math.max(0, Math.cos(angle - Math.PI * .46)) ** 4;
+    const amplitude = restHeight * (.78 + .36 * beat + .12 * echo);
+    ctx.drawImage(coverArt, coverArt.width * left / pixels, 0, coverArt.width * (right - left) / pixels,
+      coverArt.height, left, (rows - amplitude) / 2, right - left, amplitude);
+  }
+  coverSignal.toggleAttribute("data-beat", true);
+}
+
 function renderSignalFrame(now) {
   signalFrame = 0;
-  if (document.hidden || (screen !== "settings" && screen !== "rhythm")) {
+  if (!shouldRenderSignal()) {
     signalTime = null;
+    return;
+  }
+  if (screen === "cover") {
+    renderCoverWave(now);
+    scheduleSignalFrame();
     return;
   }
   const animate = !motionPreference.matches;

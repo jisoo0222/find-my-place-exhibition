@@ -277,8 +277,21 @@ img { display: block; }
   height: var(--wave-height);
 }
 /* Overlap the mirrored edges to cover rounding during scaling at fractional zoom. */
-.cover-signal img:first-child { bottom: -1px; }
+.cover-signal img:first-of-type { bottom: -1px; }
 .cover-signal img:last-child { top: -1px; scale: 1 -1; }
+#cover-wave {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: calc(var(--wave-height) * 2.36);
+  translate: 0 -50%;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cover-signal[data-beat] { animation: none; }
+  .cover-signal[data-beat] img { visibility: hidden; }
+  .cover-signal[data-beat] #cover-wave { visibility: visible; }
+}
 @keyframes cover-breathe {
   0%, 100% { scale: 1 1; }
   35% { scale: 1 1.07; }
