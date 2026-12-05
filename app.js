@@ -1234,6 +1234,7 @@ const stage = coverScreen.parentElement;
 const budgetScreen = $("#settings");
 const coverFlowWave = $("#cover-flow-wave");
 const studioHeader = $(".studio-header");
+const budgetInterface = [studioHeader, ...$$(".page-heading, .budget-dial, .budget-actions", budgetScreen)];
 const rhythmScreen = $("#rhythm");
 const rhythmInterface = $$(".rhythm-copy, .weights, .rhythm-actions", rhythmScreen);
 const rhythmTraces = $(".rhythm-traces", rhythmScreen);
@@ -1336,11 +1337,7 @@ function finishBudgetHandoff(reveal = false) {
   stage.before(studioHeader);
   coverFlowWave.hidden = true;
   renderBudgetWave(motionPreference.matches ? .17 : signalPhase);
-  if (reveal) {
-    const heading = $("h1", budgetScreen);
-    heading.tabIndex = -1;
-    heading.focus({ preventScroll: true });
-  }
+  if (reveal) revealScreen(budgetScreen, budgetInterface);
 }
 
 function carryRhythmToEqualizer() {
