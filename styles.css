@@ -287,11 +287,9 @@ img { display: block; }
   translate: 0 -50%;
   visibility: hidden;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .cover-signal[data-beat] { animation: none; }
-  .cover-signal[data-beat] img { visibility: hidden; }
-  .cover-signal[data-beat] .opening-wave-canvas { visibility: visible; }
-}
+.cover-signal[data-beat] { animation: none; }
+.cover-signal[data-beat] img { visibility: hidden; }
+.cover-signal[data-beat] .opening-wave-canvas { visibility: visible; }
 @keyframes cover-breathe {
   0%, 100% { scale: 1 1; }
   35% { scale: 1 1.07; }
@@ -364,11 +362,25 @@ img { display: block; }
   list-style: none;
 }
 .intro-palette li {
+  min-width: 0;
+  animation: intro-reveal 480ms cubic-bezier(.22, .61, .36, 1) var(--palette-delay) both;
+}
+.palette-option {
   display: grid;
   justify-items: center;
   align-content: start;
   gap: 3px;
-  animation: intro-reveal 480ms cubic-bezier(.22, .61, .36, 1) var(--palette-delay) both;
+  width: 100%;
+  height: 100%;
+  padding: 6px 1px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+}
+.palette-option:hover { background: var(--control-surface); }
+.palette-option[aria-pressed="true"] {
+  border-color: var(--rule);
+  background: #fff;
 }
 .palette-label {
   display: inline-flex;
@@ -397,8 +409,8 @@ img { display: block; }
   --wave-height: calc(var(--intro-wave-height) / 2);
   top: 50%;
   width: 100%;
-  filter: grayscale(.82);
 }
+.intro-wave .cover-signal img { filter: grayscale(.82); }
 .intro-actions { justify-content: center; margin-top: clamp(15px, 3svh, 36px); }
 .intro-heading, .intro-summary { animation: intro-reveal 560ms cubic-bezier(.22, .61, .36, 1) 100ms both; }
 .intro-summary { animation-delay: 220ms; }
@@ -622,11 +634,44 @@ img { display: block; }
   pointer-events: none;
 }
 .rhythm-wave canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-.rhythm[data-wave-in-flight] :is(.rhythm-copy, .weights, .rhythm-actions) { visibility: hidden; }
-.rhythm[data-wave-in-flight] .rhythm-wave canvas {
+.rhythm[data-wave-in-flight="travel"] :is(.rhythm-copy, .weights, .rhythm-actions) { visibility: hidden; }
+.rhythm[data-wave-in-flight="travel"] .rhythm-wave canvas {
   position: fixed;
   inset: 0 auto auto 0;
   transform-origin: top left;
+}
+.rhythm-traces {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.rhythm-traces path {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: .26 1.05;
+  animation: connect-rhythm 450ms ease-in-out var(--connection-delay) both;
+}
+.rhythm[data-wave-in-flight="tune"] .weight-thumb {
+  animation: receive-rhythm 170ms ease-out calc(var(--connection-delay) + 315ms) both;
+}
+.rhythm[data-wave-in-flight="tune"] .tone-preview .tone-art {
+  animation: reveal-tone 425ms cubic-bezier(.22, .61, .36, 1) 230ms both;
+}
+@keyframes connect-rhythm {
+  0% { stroke-dashoffset: .26; opacity: 0; }
+  18%, 79% { opacity: .84; }
+  100% { stroke-dashoffset: -1; opacity: 0; }
+}
+@keyframes receive-rhythm {
+  48% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--connection-color) 46%, transparent); scale: 1.12; }
+}
+@keyframes reveal-tone {
+  from { clip-path: inset(100% 0 0); }
+  to { clip-path: inset(0); }
 }
 
 .district-explorer {
@@ -1365,6 +1410,7 @@ img { display: block; }
   .intro-inner { gap: 9px; }
   .intro-wave { --intro-wave-height: clamp(48px, 17svh, 78px); }
   .intro-palette { margin-bottom: 9px; }
+  .palette-option { padding-block: 1px; }
   .intro-actions { margin-top: 11px; }
 }
 @media (orientation: portrait), (max-width: 520px) {
@@ -1394,6 +1440,8 @@ img { display: block; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
   .cover-signal, .intro-heading, .intro-summary, .intro-palette li { animation: none; }
+  .cover .cover-signal[data-beat] img { visibility: visible; }
+  .cover .cover-signal[data-beat] .opening-wave-canvas { visibility: hidden; }
   :root[data-screen-motion]::view-transition-group(root),
   :root[data-screen-motion]::view-transition-old(root),
   :root[data-screen-motion]::view-transition-new(root) { animation: none; }

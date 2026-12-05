@@ -59,11 +59,24 @@ function gradient(colors) {
   return `linear-gradient(180deg, ${colors[0]}, ${colors[1]} 63%, ${colors[2]})`;
 }
 
-$("#intro-palette").innerHTML = categories.map(({ label, examples, colors }, i) =>
+const introPalette = $("#intro-palette");
+let previewColor = -1;
+let previewLevels = categories.map(() => 0);
+introPalette.innerHTML = categories.map(({ label, examples, colors }, i) =>
   `<li style="--gradient:${gradient(colors)};--palette-delay:${260 + i * 95}ms">
-    <span class="palette-label"><i aria-hidden="true"></i>${label}</span>
-    <span class="palette-examples">${examples}</span>
+    <button class="palette-option" type="button" aria-pressed="false">
+      <span class="palette-label"><i aria-hidden="true"></i>${label}</span>
+      <span class="palette-examples">${examples}</span>
+    </button>
   </li>`).join("");
+const paletteOptions = $$("button", introPalette);
+paletteOptions.forEach((button, i) => {
+  button.addEventListener("click", () => {
+    previewColor = previewColor === i ? -1 : i;
+    paletteOptions.forEach((option, index) => option.setAttribute("aria-pressed", String(index === previewColor)));
+    scheduleSignalFrame();
+  });
+});
 
 // Rounding the largest remainders keeps the displayed percentages exactly at 100.
 function distribute(total, weights) {
@@ -214,8 +227,8 @@ dial.addEventListener("pointermove", (event) => {
   });
 });
 
-weightBox.innerHTML = categories.map(({ label, colors }) => `
-  <label class="weight" style="--gradient:${gradient(colors)}">
+weightBox.innerHTML = categories.map(({ label, colors }, i) => `
+  <label class="weight" style="--gradient:${gradient(colors)};--connection-delay:${i * 43}ms;--connection-color:${colors[1]}">
     <span class="weight-title">${label}</span>
     <span class="weight-slider">
       <input type="range" min="0" max="100" aria-label="${label} 비중">
@@ -263,6 +276,7 @@ weightRows.forEach((row, i) => {
   $("input", row).addEventListener("input", (event) => {
     const value = Number(event.target.value);
     if (value === shares[i]) return;
+    finishRhythmHandoff();
     if (adjustedWeight !== i) {
       adjustedWeight = i;
       referenceShares = shares;
@@ -305,6 +319,7 @@ const budgetWaveStops = [
 const mix = (start, end, progress) => start + (end - start) * progress;
 
 let openingArt;
+let introArt;
 let lastOpeningPaint = -Infinity;
 const visibleOpeningWaves = new Set();
 const coverImages = $$("img", coverCanvas.parentElement);
@@ -322,6 +337,15 @@ Promise.all(coverImages.map((image) => image.decode())).then(() => {
   ctx.scale(1, -1);
   ctx.drawImage(lower, 0, 0);
   openingArt = artwork;
+  const muted = document.createElement("canvas");
+  muted.width = artwork.width;
+  muted.height = artwork.height;
+  const mutedContext = muted.getContext("2d");
+  if (mutedContext) {
+    mutedContext.filter = "grayscale(.92)";
+    mutedContext.drawImage(artwork, 0, 0);
+    introArt = muted;
+  }
   scheduleSignalFrame();
 }).catch(() => {
   // Keep the image-based cover if the browser cannot prepare the animation.
@@ -338,7 +362,7 @@ Object.values(openingWaves).forEach((canvas) => openingWaveVisibility.observe(ca
 
 function shouldRenderSignal() {
   return !document.hidden && (screen === "settings" || screen === "rhythm" ||
-    (openingArt && visibleOpeningWaves.has(openingWaves[screen]) && !motionPreference.matches));
+    (openingArt && visibleOpeningWaves.has(openingWaves[screen]) && (screen === "intro" || !motionPreference.matches)));
 }
 
 function scheduleSignalFrame() {
@@ -374,8 +398,8 @@ function waveDrawing(canvas) {
   return clearWave(canvas, width, height);
 }
 
-function renderOpeningWave(canvas, now) {
-  if (now - lastOpeningPaint < 30) return;
+function renderOpeningWave(canvas, now, animate = !motionPreference.matches) {
+  if (animate && now - lastOpeningPaint < 30) return;
   lastOpeningPaint = now;
 
   const { width, height } = canvas.getBoundingClientRect();
@@ -388,21 +412,47 @@ function renderOpeningWave(canvas, now) {
   const { width: pixels, height: rows } = canvas;
   const bands = Math.min(pixels, 192);
   const onCover = canvas === coverCanvas;
-  const phase = (now / 1000 * (onCover ? 1.06 : .94)) % 1;
+  const artwork = onCover ? openingArt : (introArt ?? openingArt);
+  const phase = animate ? (now / 1000 * (onCover ? 1.06 : .94)) % 1 : .17;
   const intensity = onCover ? 1 : .76;
   const restHeight = rows / 1.18;
+  if (!onCover) previewLevels = previewLevels.map((level, i) => mix(level, Number(i === previewColor), animate ? .23 : 1));
   ctx.clearRect(0, 0, pixels, rows);
   for (let i = 0; i < bands; i++) {
     const left = Math.round(pixels * i / bands);
     const right = Math.round(pixels * (i + 1) / bands);
-    const angle = 2 * Math.PI * (phase - (i + .5) / bands * .95);
+    const position = (i + .5) / bands;
+    const angle = 2 * Math.PI * (phase - position * .95);
     const beat = Math.max(0, Math.cos(angle)) ** 3;
     const echo = Math.max(0, Math.cos(angle - Math.PI * .46)) ** 4;
-    const amplitude = restHeight * (1 + intensity * (-.18 + .29 * beat + .10 * echo));
-    ctx.drawImage(openingArt, openingArt.width * left / pixels, 0, openingArt.width * (right - left) / pixels,
-      openingArt.height, left, (rows - amplitude) / 2, right - left, amplitude);
+    const band = position * categories.length;
+    const lift = onCover || !animate ? 0 : .14 * previewLevels[Math.floor(band)] * Math.sin(Math.PI * band) ** 2;
+    const amplitude = restHeight * Math.min(1.18, 1 + intensity * (-.18 + .29 * beat + .10 * echo) + lift);
+    ctx.drawImage(artwork, artwork.width * left / pixels, 0, artwork.width * (right - left) / pixels,
+      artwork.height, left, (rows - amplitude) / 2, right - left, amplitude);
   }
+  if (!onCover) paintPreviewColors(ctx, pixels, rows);
   canvas.parentElement.toggleAttribute("data-beat", true);
+}
+
+function paintPreviewColors(ctx, width, height) {
+  const span = width / categories.length;
+  ctx.save();
+  ctx.globalCompositeOperation = "source-atop";
+  previewLevels.forEach((level, i) => {
+    if (level < .01) return;
+    const center = (i + .5) * span;
+    const radius = span * .65;
+    const tint = ctx.createLinearGradient(center - radius, 0, center + radius, 0);
+    tint.addColorStop(0, "transparent");
+    tint.addColorStop(.36, categories[i].colors[1]);
+    tint.addColorStop(.64, categories[i].colors[1]);
+    tint.addColorStop(1, "transparent");
+    ctx.globalAlpha = level * .96;
+    ctx.fillStyle = tint;
+    ctx.fillRect(center - radius, 0, radius * 2, height);
+  });
+  ctx.restore();
 }
 
 function renderSignalFrame(now) {
@@ -414,7 +464,7 @@ function renderSignalFrame(now) {
   const openingWave = openingWaves[screen];
   if (openingWave) {
     renderOpeningWave(openingWave, now);
-    scheduleSignalFrame();
+    if (!motionPreference.matches) scheduleSignalFrame();
     return;
   }
   const animate = !motionPreference.matches;
@@ -1070,6 +1120,9 @@ let rhythmHandoff = null;
 let toneHandoff = null;
 const rhythmScreen = $("#rhythm");
 const rhythmInterface = $$(".rhythm-copy, .weights, .rhythm-actions", rhythmScreen);
+const rhythmTraces = $(".rhythm-traces", rhythmScreen);
+const waveTravelDuration = 680;
+const tuningDuration = 660;
 const recommendationsScreen = $("#cards");
 const recommendationsInterface = $$(".page-heading, .ranked-districts, .album-info", recommendationsScreen);
 const tonePreview = $(".tone-preview .tone-art");
@@ -1083,7 +1136,7 @@ function carryRhythmToEqualizer() {
     return;
   }
 
-  rhythmScreen.dataset.waveInFlight = "";
+  rhythmScreen.dataset.waveInFlight = "travel";
   showScreen("rhythm", false);
   window.scrollTo(0, 0);
   const to = rhythmArt.getBoundingClientRect();
@@ -1104,14 +1157,20 @@ function carryRhythmToEqualizer() {
 function renderRhythmHandoff(now, elapsed) {
   const handoff = rhythmHandoff;
   const { from, to, start, bufferWidth, bufferHeight, scale, scrollY, budgetGeometry } = handoff;
-  const time = clamp((now - start) / 760, 0, 1);
-  if (time === 1) {
+  const age = now - start;
+  if (age >= waveTravelDuration + tuningDuration) {
     finishRhythmHandoff(true);
     return;
   }
+  if (age >= waveTravelDuration) {
+    if (rhythmScreen.dataset.waveInFlight === "travel") revealRhythmConnections();
+    renderRhythmWave(elapsed, true);
+    return;
+  }
 
+  const time = Math.max(0, age / waveTravelDuration);
   const move = smoothStep(time);
-  const form = smoothStep(clamp((time - .24) / .76, 0, 1));
+  const form = smoothStep(clamp((time - .17) / .83, 0, 1));
   const width = mix(from.width, to.width, move);
   const height = mix(from.height, to.height, move);
   const x = mix(from.left, to.left, move);
@@ -1124,13 +1183,40 @@ function renderRhythmHandoff(now, elapsed) {
   else paintRhythmWave(drawing, elapsed, true, handoff, form);
 }
 
+function revealRhythmConnections() {
+  rhythmCanvas.removeAttribute("style");
+  rhythmScreen.dataset.waveInFlight = "tune";
+  const wave = rhythmArt.getBoundingClientRect();
+  const layout = rhythmTraces.parentElement.getBoundingClientRect();
+  const strength = wave.height * (.25 + budgetIntensity * .66);
+  const amplitudes = displayedShares.map((value) => (value / 100) ** .32);
+  rhythmTraces.setAttribute("viewBox", `0 0 ${layout.width} ${layout.height}`);
+  rhythmTraces.innerHTML = weightRows.map((row, i) => {
+    const thumb = $(".weight-thumb", row).getBoundingClientRect();
+    const position = (i + .5) / weightRows.length;
+    const fromX = wave.left - layout.left + wave.width * position;
+    const toX = thumb.left + thumb.width / 2 - layout.left;
+    const toY = thumb.top + thumb.height / 2 - layout.top;
+    const bar = sampleWave(position * graphWidth, amplitudes, "profile", strength);
+    const fromY = Math.max(toY + 10, Math.min(wave.bottom - bar * .74, window.innerHeight - 10) - layout.top);
+    const bend = (fromY - toY) / 2;
+    return `<path d="M${fromX} ${fromY} C${fromX} ${fromY - bend} ${toX} ${toY + bend} ${toX} ${toY}"
+      stroke="${equalizerInks[i]}" pathLength="1" style="--connection-delay:${i * 43}ms"/>`;
+  }).join("");
+  rhythmTraces.removeAttribute("hidden");
+  revealScreen(rhythmScreen, rhythmInterface);
+}
+
 function finishRhythmHandoff(reveal = false) {
   if (!rhythmHandoff) return;
   rhythmHandoff = null;
+  const stillTraveling = rhythmScreen.dataset.waveInFlight === "travel";
   rhythmCanvas.removeAttribute("style");
   delete rhythmScreen.dataset.waveInFlight;
+  rhythmTraces.setAttribute("hidden", "");
+  rhythmTraces.replaceChildren();
   renderRhythmWave(0, !motionPreference.matches);
-  if (reveal) revealScreen(rhythmScreen, rhythmInterface);
+  if (reveal && stillTraveling) revealScreen(rhythmScreen, rhythmInterface);
 }
 
 function carryToneToRecommendations() {
