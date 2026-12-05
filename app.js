@@ -31,8 +31,6 @@ const budgetRange = $("#budget-range");
 const dial = $("#budget-dial");
 const minBudget = Number(budgetRange.min);
 const maxBudget = Number(budgetRange.max);
-const coverPage = $("#cover");
-const coverStart = $("[data-step=settings]", coverPage);
 const coverCanvas = $("#cover-wave");
 const openingWaves = { cover: coverCanvas, intro: $("#intro-wave-canvas") };
 const budgetCanvas = $("#budget-wave");
@@ -56,7 +54,6 @@ let selectedByUser = false;
 let chartMode = "overlay";
 let statusTimer;
 let resultScroll;
-let coverLaunchTimer;
 
 function gradient(colors) {
   return `linear-gradient(180deg, ${colors[0]}, ${colors[1]} 63%, ${colors[2]})`;
@@ -317,7 +314,6 @@ const mix = (start, end, progress) => start + (end - start) * progress;
 let openingArt;
 let introArt;
 let lastOpeningPaint = -Infinity;
-let coverSway = 0;
 const visibleOpeningWaves = new Set();
 const coverImages = $$("img", coverCanvas.parentElement);
 
@@ -413,7 +409,6 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches) {
   if (animate && now - lastOpeningPaint < 30) return;
   lastOpeningPaint = now;
 
-  // Size the bitmap from layout so the tuning transform can shrink it without interrupting the beat.
   const zoom = siteScale();
   const width = canvas.clientWidth * zoom;
   const height = canvas.clientHeight * zoom;
@@ -428,10 +423,7 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches) {
   const onCover = canvas === coverCanvas;
   const artwork = onCover ? openingArt : (introArt ?? openingArt);
   const phase = animate ? (now / 1000 * (onCover ? coverTempo : .94)) % 1 : .17;
-  if (onCover && !coverPage.hasAttribute("data-launch")) {
-    coverSway = .036 * Math.sin(Math.PI * now / 1000 * coverTempo);
-  }
-  const sway = onCover && animate ? coverSway : 0;
+  const sway = onCover && animate ? .036 * Math.sin(Math.PI * now / 1000 * coverTempo) : 0;
   const intensity = onCover ? 1 : .76;
   const restHeight = rows / 1.18 * (onCover ? 1 : .64 + .36 * budgetIntensity);
   if (!onCover) advanceRhythmPreview(now, animate);
@@ -1123,7 +1115,6 @@ function showScreen(next, focus = true) {
   }
   document.body.dataset.screen = next;
   $$(".screen").forEach((section) => { section.hidden = section.id !== next; });
-  if (previous === "cover") resetCoverLaunch();
   $(".studio-header").hidden = next === "cover" || next === "intro";
   $$(".studio-steps button").forEach((button) => {
     if (button.dataset.step === next || (next === "directory" && button.dataset.step === "result")) {
@@ -1322,34 +1313,8 @@ function finishHandoffs(reveal) {
 window.addEventListener("resize", () => finishHandoffs(true));
 motionPreference.addEventListener("change", () => finishHandoffs(true));
 
-function resetCoverLaunch() {
-  clearTimeout(coverLaunchTimer);
-  delete coverPage.dataset.launch;
-  coverStart.disabled = false;
-}
-
-function launchCover() {
-  if (coverPage.hasAttribute("data-launch")) return;
-  const destination = coverStart.dataset.step;
-  if (motionPreference.matches) {
-    navigate(destination, true);
-    return;
-  }
-  coverPage.dataset.launch = "";
-  coverStart.disabled = true;
-  coverLaunchTimer = setTimeout(() => navigate(destination, true), 910);
-}
-
-motionPreference.addEventListener("change", () => {
-  if (motionPreference.matches && coverPage.hasAttribute("data-launch")) navigate(coverStart.dataset.step, true);
-});
-
 function navigate(next, updateUrl = false) {
-  if (next === (screenNavigation?.destination ?? screen)) {
-    if (next === "cover") resetCoverLaunch();
-    return;
-  }
-  clearTimeout(coverLaunchTimer);
+  if (next === (screenNavigation?.destination ?? screen)) return;
   screenNavigation?.transition.skipTransition();
   screenNavigation = null;
   finishHandoffs(false);
@@ -1357,6 +1322,7 @@ function navigate(next, updateUrl = false) {
   const root = document.documentElement;
   delete root.dataset.screenMotion;
   delete root.dataset.openingMotion;
+  delete root.dataset.coverSlide;
 
   if (updateUrl) {
     history.pushState(null, "", next === "cover" ? location.href.split("#")[0] : "#" + next);
@@ -1373,13 +1339,20 @@ function navigate(next, updateUrl = false) {
   }
 
   const forward = screenNames.indexOf(next) > screenNames.indexOf(screen);
+  const coverSlide = (screen === "cover" && next === "settings") || (screen === "settings" && next === "cover");
   if (motionPreference.matches || !document.startViewTransition) {
     showScreen(next);
     if (!motionPreference.matches) {
-      screenEntrance = document.getElementById(next).animate?.([
-        { opacity: .76, transform: 'translateX(' + (forward ? 8 : -8) + 'px)' },
+      const entrance = coverSlide ? [
+        { clipPath: forward ? "inset(0 0 0 100%)" : "inset(0 100% 0 0)" },
+        { clipPath: "inset(0)" },
+      ] : [
+        { opacity: .76, transform: `translateX(${forward ? 8 : -8}px)` },
         { opacity: 1, transform: "none" },
-      ], { duration: 210, easing: "ease-out" });
+      ];
+      screenEntrance = document.getElementById(next).animate?.(entrance, {
+        duration: coverSlide ? 720 : 210, easing: coverSlide ? "cubic-bezier(.55, .04, .24, 1)" : "ease-out",
+      });
     }
     return;
   }
@@ -1387,6 +1360,7 @@ function navigate(next, updateUrl = false) {
   const opening = ["cover", "settings", "intro"].includes(screen) && ["cover", "settings", "intro"].includes(next);
   root.dataset.screenMotion = forward ? "forward" : "back";
   if (opening) root.dataset.openingMotion = "";
+  if (coverSlide) root.dataset.coverSlide = root.dataset.screenMotion;
   const navigation = { destination: next, transition: null };
   screenNavigation = navigation;
   navigation.transition = document.startViewTransition(() => {
@@ -1399,15 +1373,14 @@ function navigate(next, updateUrl = false) {
     screenNavigation = null;
     delete root.dataset.screenMotion;
     delete root.dataset.openingMotion;
+    delete root.dataset.coverSlide;
   };
   navigation.transition.ready.catch(() => {});
   navigation.transition.finished.then(finish, finish);
 }
 
 history.scrollRestoration = "manual";
-$$("[data-step]").forEach((button) => {
-  button.addEventListener("click", button === coverStart ? launchCover : () => navigate(button.dataset.step, true));
-});
+$$("[data-step]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.step, true)));
 window.addEventListener("popstate", () => navigate(screenFromUrl()));
 window.addEventListener("hashchange", () => navigate(screenFromUrl()));
 
