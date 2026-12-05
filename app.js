@@ -479,6 +479,11 @@ function renderSignalFrame(now) {
     signalTime = null;
     return;
   }
+  if (budgetHandoff) {
+    renderBudgetHandoff(now);
+    scheduleSignalFrame();
+    return;
+  }
   const openingWave = openingWaves[screen];
   if (openingWave) {
     renderOpeningWave(openingWave, now);
@@ -1117,7 +1122,7 @@ function showScreen(next, focus = true) {
   }
   document.body.dataset.screen = next;
   $$(".screen").forEach((section) => { section.hidden = section.id !== next; });
-  $(".studio-header").hidden = next === "cover" || next === "intro";
+  studioHeader.hidden = next === "cover" || next === "intro";
   $$(".studio-steps button").forEach((button) => {
     if (button.dataset.step === next || (next === "directory" && button.dataset.step === "result")) {
       button.setAttribute("aria-current", "step");
@@ -1146,8 +1151,14 @@ function showScreen(next, focus = true) {
 
 let screenNavigation = null;
 let screenEntrance;
+let budgetHandoff = null;
 let rhythmHandoff = null;
 let toneHandoff = null;
+const coverScreen = $("#cover");
+const budgetScreen = $("#settings");
+const coverFlowWave = $("#cover-flow-wave");
+const studioHeader = $(".studio-header");
+const budgetInterface = $$(".page-heading, .budget-dial, .budget-actions", budgetScreen);
 const rhythmScreen = $("#rhythm");
 const rhythmInterface = $$(".rhythm-copy, .weights, .rhythm-actions", rhythmScreen);
 const rhythmTraces = $(".rhythm-traces", rhythmScreen);
@@ -1158,6 +1169,74 @@ const recommendationsInterface = $$(".page-heading, .ranked-districts, .album-in
 const tonePreview = $(".tone-preview .tone-art");
 const toneAlbum = $(".album-art");
 const smoothStep = (progress) => progress * progress * (3 - 2 * progress);
+
+function carryCoverToBudget() {
+  const from = coverCanvas.getBoundingClientRect();
+  if (!from.width || !from.height) {
+    showScreen("settings");
+    return;
+  }
+
+  budgetScreen.dataset.coverArrival = "";
+  showScreen("settings", false);
+  studioHeader.hidden = true;
+  window.scrollTo(0, 0);
+  coverScreen.dataset.outgoing = "";
+  coverScreen.inert = true;
+  coverScreen.hidden = false;
+  coverFlowWave.hidden = false;
+
+  const to = budgetCanvas.parentElement.getBoundingClientRect();
+  const { width, height } = coverFlowWave.getBoundingClientRect();
+  const maxResolution = Math.min(2, Math.sqrt(3_200_000 / (width * height)));
+  sizeWaveCanvas(coverFlowWave, width, height, maxResolution);
+  const start = performance.now();
+  budgetHandoff = { from, to, width, height, start };
+  renderBudgetHandoff(start);
+}
+
+function renderBudgetHandoff(now) {
+  const { from, to, width, height, start } = budgetHandoff;
+  const progress = clamp((now - start) / 760, 0, 1);
+  signalPhase = (now / 1000 * coverTempo) % 1;
+  if (progress === 1) {
+    signalTime = now;
+    finishBudgetHandoff(true);
+    return;
+  }
+
+  const move = smoothStep(progress);
+  const blend = smoothStep(clamp((progress - .22) / .78, 0, 1));
+  coverScreen.style.transform = `translateX(${-100 * move}%)`;
+  renderOpeningWave(coverCanvas, now);
+  const drawing = clearWave(coverFlowWave, width, height);
+  if (!drawing) return;
+  const { ctx } = drawing;
+  const waveWidth = mix(from.width, to.width, move);
+  const waveHeight = mix(from.height, to.height, move);
+  const bend = Math.sin(Math.PI * move) * Math.min(52, width * .1);
+  ctx.save();
+  ctx.translate(mix(from.left, to.left, move) + bend, mix(from.top, to.top, move));
+  ctx.globalAlpha = 1 - blend;
+  ctx.drawImage(coverCanvas, 0, 0, waveWidth, waveHeight);
+  ctx.globalAlpha = blend;
+  paintBudgetWave({ ctx, width: waveWidth, height: waveHeight }, signalPhase);
+  ctx.restore();
+}
+
+function finishBudgetHandoff(reveal = false) {
+  if (!budgetHandoff) return;
+  budgetHandoff = null;
+  coverScreen.hidden = true;
+  coverScreen.inert = false;
+  coverScreen.style.removeProperty("transform");
+  delete coverScreen.dataset.outgoing;
+  delete budgetScreen.dataset.coverArrival;
+  coverFlowWave.hidden = true;
+  studioHeader.hidden = false;
+  renderBudgetWave(motionPreference.matches ? .17 : signalPhase);
+  if (reveal) revealScreen(budgetScreen, budgetInterface, 32);
+}
 
 function carryRhythmToEqualizer() {
   const introCanvas = screen === "intro" ? openingWaves.intro : null;
@@ -1296,9 +1375,12 @@ function finishToneHandoff(reveal) {
   if (reveal) revealScreen(recommendationsScreen, recommendationsInterface);
 }
 
-function revealScreen(section, parts) {
+function revealScreen(section, parts, horizontal = 0) {
   if (!motionPreference.matches) {
-    parts.forEach((part) => part.animate([{ opacity: 0 }, { opacity: 1 }], {
+    const frames = horizontal ? [
+      { opacity: 0, transform: `translateX(${horizontal}px)` }, { opacity: 1, transform: "none" },
+    ] : [{ opacity: 0 }, { opacity: 1 }];
+    parts.forEach((part) => part.animate(frames, {
       delay: 65, duration: 240, easing: "ease-out", fill: "backwards",
     }));
   }
@@ -1308,6 +1390,7 @@ function revealScreen(section, parts) {
 }
 
 function finishHandoffs(reveal) {
+  finishBudgetHandoff(reveal);
   finishRhythmHandoff(reveal);
   finishToneHandoff(reveal);
 }
@@ -1330,6 +1413,11 @@ function navigate(next, updateUrl = false) {
     history.pushState(null, "", next === "cover" ? location.href.split("#")[0] : "#" + next);
   }
   if (next === screen) return;
+
+  if (screen === "cover" && next === "settings" && !motionPreference.matches && coverCanvas.parentElement.hasAttribute("data-beat")) {
+    carryCoverToBudget();
+    return;
+  }
 
   if ((screen === "settings" || screen === "intro") && next === "rhythm" && !motionPreference.matches && rhythmCanvas.animate) {
     carryRhythmToEqualizer();
