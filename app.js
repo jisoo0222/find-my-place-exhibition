@@ -304,6 +304,7 @@ let signalTime = null;
 let signalPhase = .17;
 let displayedShares = [...defaults];
 const coverTempo = .8;
+const openingWaveBands = 192;
 const coverPeaks = [.61, .82, 1, .74, .58];
 const equalizerInks = categories.map(({ colors }, i) => colors[i === 0 ? 2 : 1]);
 const budgetWaveStops = [
@@ -313,6 +314,7 @@ const mix = (start, end, progress) => start + (end - start) * progress;
 
 let openingArt;
 let introArt;
+let openingOutline;
 let lastOpeningPaint = -Infinity;
 const visibleOpeningWaves = new Set();
 const coverImages = $$("img", coverCanvas.parentElement);
@@ -330,6 +332,7 @@ Promise.all(coverImages.map((image) => image.decode())).then(() => {
   ctx.scale(1, -1);
   ctx.drawImage(lower, 0, 0);
   openingArt = artwork;
+  openingOutline = measureWaveOutline(ctx, artwork.width, artwork.height);
   const muted = document.createElement("canvas");
   muted.width = artwork.width;
   muted.height = artwork.height;
@@ -405,6 +408,54 @@ function advanceRhythmPreview(now, animate) {
   });
 }
 
+function measureWaveOutline(ctx, width, height) {
+  const pixels = ctx.getImageData(0, 0, width, height).data;
+  return Array.from({ length: openingWaveBands }, (_, i) => {
+    const left = Math.floor(width * i / openingWaveBands);
+    const right = Math.floor(width * (i + 1) / openingWaveBands);
+    let top = height;
+    let bottom = 0;
+    let weight = 0;
+    let red = 0;
+    let green = 0;
+    let blue = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = left; x < right; x++) {
+        const index = (y * width + x) * 4;
+        const alpha = pixels[index + 3];
+        if (alpha < 48) continue;
+        top = Math.min(top, y);
+        bottom = y;
+        weight += alpha;
+        red += pixels[index] * alpha;
+        green += pixels[index + 1] * alpha;
+        blue += pixels[index + 2] * alpha;
+      }
+    }
+    return {
+      center: (top + bottom) / (2 * height),
+      span: Math.max(.02, (bottom - top + 1) / height),
+      color: weight ? [red, green, blue].map((channel) => Math.round(channel / weight)) : [82, 93, 114],
+    };
+  });
+}
+
+function outlineAt(position) {
+  return openingOutline?.[clamp(Math.floor(position * openingWaveBands), 0, openingWaveBands - 1)];
+}
+
+function coverBandMotion(position, seconds) {
+  const angle = 2 * Math.PI * (seconds * coverTempo % 1 - position * .95);
+  const beat = Math.max(0, Math.cos(angle)) ** 3;
+  const echo = Math.max(0, Math.cos(angle - Math.PI * .46)) ** 4;
+  const swell = travelingWave(position * 1.45 + .2, seconds * .32);
+  const drift = travelingWave(-position * 2.1, seconds * .23);
+  return {
+    height: Math.min(1.2, .89 + .18 * beat + .055 * echo + .115 * swell + .045 * drift),
+    offset: (.034 * swell + .012 * drift) * 4 * position * (1 - position),
+  };
+}
+
 function renderOpeningWave(canvas, now, animate = !motionPreference.matches) {
   if (animate && now - lastOpeningPaint < 30) return;
   lastOpeningPaint = now;
@@ -419,11 +470,11 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches) {
   if (!ctx) return;
 
   const { width: pixels, height: rows } = canvas;
-  const bands = Math.min(pixels, 192);
+  const bands = Math.min(pixels, openingWaveBands);
   const onCover = canvas === coverCanvas;
   const artwork = onCover ? openingArt : (introArt ?? openingArt);
   const seconds = now / 1000;
-  const phase = animate ? (seconds * (onCover ? coverTempo : .94)) % 1 : .17;
+  const phase = animate ? (seconds * .94) % 1 : .17;
   const restHeight = onCover ? rows / 1.3 : rows / 1.18 * (.64 + .36 * budgetIntensity);
   if (!onCover) advanceRhythmPreview(now, animate);
   ctx.clearRect(0, 0, pixels, rows);
@@ -431,23 +482,21 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches) {
     const left = Math.round(pixels * i / bands);
     const right = Math.round(pixels * (i + 1) / bands);
     const position = (i + .5) / bands;
-    const angle = 2 * Math.PI * (phase - position * .95);
-    const beat = Math.max(0, Math.cos(angle)) ** 3;
-    const echo = Math.max(0, Math.cos(angle - Math.PI * .46)) ** 4;
-    const band = position * categories.length;
-    const index = Math.floor(band);
-    const lift = onCover || !animate ? 0 : .19 * previewLevels[index] * interpolate(categories[index].profile, band - index);
-    let heightRatio = Math.min(1.18, 1 + .76 * (-.18 + .29 * beat + .10 * echo) + lift);
-    let verticalOffset = 0;
+    let motion;
     if (onCover && animate) {
-      const swell = travelingWave(position * 1.45 + .2, seconds * .32);
-      const drift = travelingWave(-position * 2.1, seconds * .23);
-      heightRatio = Math.min(1.2, .89 + .18 * beat + .055 * echo + .115 * swell + .045 * drift);
-      verticalOffset = restHeight * (.034 * swell + .012 * drift) * 4 * position * (1 - position);
+      motion = coverBandMotion(position, seconds);
+    } else {
+      const angle = 2 * Math.PI * (phase - position * .95);
+      const beat = Math.max(0, Math.cos(angle)) ** 3;
+      const echo = Math.max(0, Math.cos(angle - Math.PI * .46)) ** 4;
+      const band = position * categories.length;
+      const index = Math.floor(band);
+      const lift = onCover || !animate ? 0 : .19 * previewLevels[index] * interpolate(categories[index].profile, band - index);
+      motion = { height: Math.min(1.18, 1 + .76 * (-.18 + .29 * beat + .10 * echo) + lift), offset: 0 };
     }
-    const amplitude = restHeight * heightRatio;
+    const amplitude = restHeight * motion.height;
     ctx.drawImage(artwork, artwork.width * left / pixels, 0, artwork.width * (right - left) / pixels,
-      artwork.height, left, (rows - amplitude) / 2 + verticalOffset, right - left, amplitude);
+      artwork.height, left, (rows - amplitude) / 2 + restHeight * motion.offset, right - left, amplitude);
   }
   if (!onCover) paintPreviewColors(ctx, pixels, rows);
   canvas.parentElement.toggleAttribute("data-beat", true);
@@ -549,13 +598,33 @@ function paintBudgetWave(drawing, phase, join = null) {
   const width = drawing.width * (drawing.width < 420 ? .96 : .91);
   const fullHeight = height * (.16 + .80 * budgetIntensity);
   const bands = 128;
+  const joinLength = width < 420 ? .34 : .25;
   for (let i = 0; i < bands; i++) {
     const position = (i + .5) / bands;
-    const connection = join ? join.weight * (1 - smoothStep(clamp(position / .2, 0, 1))) : 0;
-    const amplitude = mix(fullHeight, join?.height ?? fullHeight, connection) * (1 + .075 * travelingWave(position, phase));
-    const y = (height - amplitude) / 2 + connection * (join?.centerOffset ?? 0);
+    const connection = join ? join.weight * (1 - smoothStep(clamp((position - .02) / joinLength, 0, 1))) : 0;
+    const outline = connection ? outlineAt(position) : null;
+    let amplitude = fullHeight * (1 + .075 * travelingWave(position, phase));
+    let center = height / 2;
+    if (outline) {
+      amplitude = mix(amplitude, join.height / outline.span, connection);
+      center += connection * (join.center - center - amplitude * (outline.center - .5));
+    }
+    const y = center - amplitude / 2;
     ctx.drawImage(artwork, artwork.width * i / bands, 0, artwork.width / bands, artwork.height,
       width * i / bands, y, width / bands, amplitude);
+  }
+  if (join?.weight && join.color) {
+    const reach = Math.min(100, width * .27);
+    const tint = ctx.createLinearGradient(0, 0, reach, 0);
+    tint.addColorStop(0, `rgba(${join.color.join(", ")}, ${join.weight * .9})`);
+    tint.addColorStop(.25, `rgba(${join.color.join(", ")}, ${join.weight * .57})`);
+    tint.addColorStop(1, "transparent");
+    const overdraw = Math.abs(join.center - height / 2) + join.height;
+    ctx.save();
+    ctx.globalCompositeOperation = "source-atop";
+    ctx.fillStyle = tint;
+    ctx.fillRect(0, -overdraw, reach, height + 2 * overdraw);
+    ctx.restore();
   }
 }
 
@@ -1231,18 +1300,26 @@ function renderBudgetHandoff(now) {
   ctx.drawImage(coverCanvas, from.left + seam - sheetWidth, from.top, from.width, from.height);
   ctx.restore();
 
-  const landing = smoothStep(clamp((progress - .76) / .24, 0, 1));
+  const landing = smoothStep(clamp((progress - .84) / .16, 0, 1));
   const left = to.left * landing;
+  const edge = clamp((sheetWidth - from.left) / from.width, 0, 1);
+  const outline = outlineAt(edge);
+  const coverBands = Math.min(coverCanvas.width, openingWaveBands);
+  const bandPosition = (Math.min(Math.floor(edge * coverBands), coverBands - 1) + .5) / coverBands;
+  const motion = coverBandMotion(bandPosition, lastOpeningPaint / 1000);
+  const rest = from.height / 1.3;
+  const join = outline ? {
+    weight: 1 - landing,
+    center: from.top + from.height / 2 - to.top + rest * (motion.offset + motion.height * (outline.center - .5)),
+    height: rest * motion.height * outline.span,
+    color: outline.color,
+  } : null;
   ctx.save();
   ctx.beginPath();
   ctx.rect(seam, 0, Math.max(0, width - seam), height);
   ctx.clip();
   ctx.translate(seam + left, to.top);
-  paintBudgetWave({ ctx, width: to.right - left, height: to.height }, signalPhase, {
-    weight: 1 - landing,
-    centerOffset: (from.top + from.height / 2) - (to.top + to.height / 2),
-    height: from.height / 1.3,
-  });
+  paintBudgetWave({ ctx, width: to.right - left, height: to.height }, signalPhase, join);
   ctx.restore();
 }
 
