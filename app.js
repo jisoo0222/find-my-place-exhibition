@@ -1275,9 +1275,12 @@ function carryCoverToBudget() {
 
 function renderBudgetHandoff(now) {
   const { from, to, width, height, start, sheetWidth } = budgetHandoff;
-  const progress = clamp((now - start) / 760, 0, 1);
+  const elapsed = now - start;
+  const slideDuration = 760;
+  const progress = Math.min(elapsed / slideDuration, 1);
+  const settle = smoothStep(clamp((elapsed - slideDuration) / 260, 0, 1));
   signalPhase = (now / 1000 * coverTempo) % 1;
-  if (progress === 1) {
+  if (settle === 1) {
     signalTime = now;
     finishBudgetHandoff(true);
     return;
@@ -1287,22 +1290,27 @@ function renderBudgetHandoff(now) {
   coverScreen.style.transform = `translateX(${-100 * move}%)`;
   const incoming = `translateX(${100 * (1 - move)}%)`;
   budgetScreen.style.transform = incoming;
-  renderOpeningWave(coverCanvas, now);
   const drawing = clearWave(coverFlowWave, width, height);
   if (!drawing) return;
   const { ctx } = drawing;
   const seam = sheetWidth * (1 - move);
 
   // Both halves of the signal move with their panels and meet at the same edge.
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, seam, height);
-  ctx.clip();
-  ctx.drawImage(coverCanvas, from.left + seam - sheetWidth, from.top, from.width, from.height);
-  ctx.restore();
+  if (seam > 0) {
+    renderOpeningWave(coverCanvas, now);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, seam, height);
+    ctx.clip();
+    ctx.drawImage(coverCanvas, from.left + seam - sheetWidth, from.top, from.width, from.height);
+    ctx.restore();
+  }
 
   const landing = smoothStep(clamp((progress - .84) / .16, 0, 1));
   const left = to.left * landing;
+  const coverCenter = from.top + from.height / 2;
+  // Keep the entire incoming wave on the cover's axis until the slide is over.
+  const top = mix(coverCenter - to.height / 2, to.top, settle);
   const edge = clamp((sheetWidth - from.left) / from.width, 0, 1);
   const outline = outlineAt(edge);
   const coverBands = Math.min(coverCanvas.width, openingWaveBands);
@@ -1311,7 +1319,7 @@ function renderBudgetHandoff(now) {
   const rest = from.height / 1.3;
   const join = outline ? {
     weight: 1 - landing,
-    center: from.top + from.height / 2 - to.top + rest * (motion.offset + motion.height * (outline.center - .5)),
+    center: coverCenter - top + rest * (motion.offset + motion.height * (outline.center - .5)),
     height: rest * motion.height * outline.span,
     color: outline.color,
   } : null;
@@ -1319,7 +1327,7 @@ function renderBudgetHandoff(now) {
   ctx.beginPath();
   ctx.rect(seam, 0, Math.max(0, width - seam), height);
   ctx.clip();
-  ctx.translate(seam + left, to.top);
+  ctx.translate(seam + left, top);
   paintBudgetWave({ ctx, width: to.right - left, height: to.height }, signalPhase, join);
   ctx.restore();
 }
