@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#f7f8fb">
   <title>Find My Place</title>
   <meta name="description" content="나와 같은 리듬의 서울을 찾는 인터랙티브 프로젝트, Find My Place의 체험과 디자인 과정.">
-  <link rel="stylesheet" href="styles.css?v=color-handoff">
+  <link rel="stylesheet" href="styles.css?v=seoul-rhythm-sequence">
   <link rel="stylesheet" href="exhibition.css">
   <link rel="stylesheet" href="assets/exhibition/illustrations.css">
   <script src="district-data.js" defer></script>
-  <script src="app.js?v=color-handoff" defer></script>
+  <script src="app.js?v=seoul-rhythm-sequence" defer></script>
   <script src="assets/exhibition/illustrations.js" defer></script>
   <script src="exhibition.js" defer></script>
 </head>
@@ -40,31 +40,7 @@
         <div class="cover-content">
           <h1 id="cover-title" lang="en">Find My Place</h1>
           <p class="cover-subtitle"><strong>나와 같은 리듬</strong>의 <strong>서울</strong>을 찾다.</p>
-          <button class="button primary" type="button" data-step="intro" lang="en"><span class="button-label">START</span><span class="button-icon" aria-hidden="true">↗</span></button>
-        </div>
-      </div>
-    </section>
-
-    <section class="screen rhythm-intro" id="intro" aria-labelledby="intro-title" hidden>
-      <div class="intro-inner page-inner">
-        <div class="intro-heading">
-          <h1 id="intro-title"><strong>당신의 리듬</strong>은 무엇인가요?</h1>
-          <p>색을 눌러 서울의 다섯 생활 리듬을 미리 만나보세요.</p>
-        </div>
-        <div class="intro-wave" aria-hidden="true">
-          <div class="cover-signal">
-            <canvas class="opening-wave-canvas" id="intro-wave-canvas"></canvas>
-            <img src="assets/figma/cover-thumbnail-wave-top.svg" width="1920" height="608" alt="">
-            <img src="assets/figma/cover-thumbnail-wave-bottom.svg" width="1920" height="608" alt="">
-          </div>
-        </div>
-        <div class="intro-summary">
-          <ul class="intro-palette" id="intro-palette" role="list" aria-label="생활 요소별 파동 미리 보기"></ul>
-          <p>월세 예산으로 <strong>파동의 세기</strong>를 맞추고, 생활 취향으로 <strong>내 색</strong>을 만들어요.<br class="intro-break"> 이제 내 색과 닮은 서울의 동네를 찾아봐요.</p>
-          <div class="page-actions intro-actions">
-            <button class="button back" type="button" data-step="cover" aria-label="표지로"><span class="button-icon" aria-hidden="true">←</span></button>
-            <button class="button primary flow-action" type="button" data-step="settings"><span class="button-label">월세부터 맞추기</span><span class="button-icon" aria-hidden="true">↗</span></button>
-          </div>
+          <button class="button primary" type="button" data-step="settings" lang="en"><span class="button-label">START</span><span class="button-icon" aria-hidden="true">↗</span></button>
         </div>
       </div>
     </section>
@@ -96,8 +72,32 @@
       </div>
       <div class="page-actions budget-actions page-inner">
         <p class="control-guide" id="budget-guide">다이얼을 돌리거나 가운데 금액을 직접 입력하세요.</p>
-        <button class="button back" type="button" data-step="intro" aria-label="리듬 소개로"><span class="button-icon" aria-hidden="true">←</span></button>
-        <button class="button primary flow-action" type="button" data-step="rhythm"><span class="button-label">생활 취향 조율</span><span class="button-icon" aria-hidden="true">↗</span></button>
+        <button class="button back" type="button" data-step="cover" aria-label="표지로"><span class="button-icon" aria-hidden="true">←</span></button>
+        <button class="button primary flow-action" type="button" data-step="intro"><span class="button-label">생활 리듬 보기</span><span class="button-icon" aria-hidden="true">↗</span></button>
+      </div>
+    </section>
+
+    <section class="screen rhythm-intro" id="intro" aria-labelledby="intro-title" hidden>
+      <div class="intro-inner page-inner">
+        <div class="intro-heading">
+          <h1 id="intro-title"><strong>당신의 리듬</strong>은 무엇인가요?</h1>
+          <p>방금 맞춘 파동에 다섯 가지 생활 리듬이 더해져요.</p>
+        </div>
+        <div class="intro-wave" aria-hidden="true">
+          <div class="cover-signal">
+            <canvas class="opening-wave-canvas" id="intro-wave-canvas"></canvas>
+            <img src="assets/figma/cover-thumbnail-wave-top.svg" width="1920" height="608" alt="">
+            <img src="assets/figma/cover-thumbnail-wave-bottom.svg" width="1920" height="608" alt="">
+          </div>
+        </div>
+        <div class="intro-summary">
+          <ul class="intro-palette" id="intro-palette" role="list" aria-label="서울의 다섯 생활 리듬"></ul>
+          <p>나에게 중요한 생활 리듬을 섞어 <strong>내 색</strong>을 만들어요.</p>
+          <div class="page-actions intro-actions">
+            <button class="button back" type="button" data-step="settings" aria-label="월세 예산으로"><span class="button-icon" aria-hidden="true">←</span></button>
+            <button class="button primary flow-action" type="button" data-step="rhythm"><span class="button-label">내 리듬 조율하기</span><span class="button-icon" aria-hidden="true">↗</span></button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -124,7 +124,7 @@
         </div>
         <svg class="rhythm-traces" aria-hidden="true" hidden></svg>
         <div class="page-actions rhythm-actions">
-          <button class="button back" type="button" data-step="settings" aria-label="월세 예산으로"><span class="button-icon" aria-hidden="true">←</span></button>
+          <button class="button back" type="button" data-step="intro" aria-label="다섯 생활 리듬으로"><span class="button-icon" aria-hidden="true">←</span></button>
           <button class="button primary flow-action" type="button" data-step="cards"><span class="button-label">닮은 동네 보기</span><span class="button-icon" aria-hidden="true">↗</span></button>
         </div>
       </div>

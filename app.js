@@ -25,7 +25,7 @@ const categories = [
 
 const defaults = [30, 25, 20, 15, 10];
 const defaultBudget = 65;
-const screenNames = ["cover", "intro", "settings", "rhythm", "cards", "result", "directory"];
+const screenNames = ["cover", "settings", "intro", "rhythm", "cards", "result", "directory"];
 const budgetField = $("#budget");
 const budgetRange = $("#budget-range");
 const dial = $("#budget-dial");
@@ -60,23 +60,15 @@ function gradient(colors) {
 }
 
 const introPalette = $("#intro-palette");
-let previewColor = -1;
+let previewStarted = 0;
+let previewStep = -1;
 let previewLevels = categories.map(() => 0);
 introPalette.innerHTML = categories.map(({ label, examples, colors }, i) =>
   `<li style="--gradient:${gradient(colors)};--palette-delay:${260 + i * 95}ms">
-    <button class="palette-option" type="button" aria-pressed="false">
-      <span class="palette-label"><i aria-hidden="true"></i>${label}</span>
-      <span class="palette-examples">${examples}</span>
-    </button>
+    <span class="palette-label"><i aria-hidden="true"></i>${label}</span>
+    <span class="palette-examples">${examples}</span>
   </li>`).join("");
-const paletteOptions = $$("button", introPalette);
-paletteOptions.forEach((button, i) => {
-  button.addEventListener("click", () => {
-    previewColor = previewColor === i ? -1 : i;
-    paletteOptions.forEach((option, index) => option.setAttribute("aria-pressed", String(index === previewColor)));
-    scheduleSignalFrame();
-  });
-});
+const paletteItems = $$("li", introPalette);
 
 // Rounding the largest remainders keeps the displayed percentages exactly at 100.
 function distribute(total, weights) {
@@ -398,6 +390,20 @@ function waveDrawing(canvas) {
   return clearWave(canvas, width, height);
 }
 
+function advanceRhythmPreview(now, animate) {
+  const complete = categories.length;
+  const elapsed = Math.max(0, now - previewStarted - 320);
+  const step = animate ? Math.min(complete, Math.floor(elapsed / 1250)) : complete;
+  if (step !== previewStep) {
+    previewStep = step;
+    paletteItems.forEach((item, i) => item.toggleAttribute("data-active", i === step));
+  }
+  previewLevels = previewLevels.map((level, i) => {
+    const target = step === complete || i === step ? 1 : i < step ? .40 : 0;
+    return mix(level, target, animate ? .22 : 1);
+  });
+}
+
 function renderOpeningWave(canvas, now, animate = !motionPreference.matches) {
   if (animate && now - lastOpeningPaint < 30) return;
   lastOpeningPaint = now;
@@ -413,10 +419,10 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches) {
   const bands = Math.min(pixels, 192);
   const onCover = canvas === coverCanvas;
   const artwork = onCover ? openingArt : (introArt ?? openingArt);
-  const phase = animate ? (now / 1000 * (onCover ? 1.06 : .94)) % 1 : .17;
+  const phase = animate ? (now / 1000 * (onCover ? .8 : .94)) % 1 : .17;
   const intensity = onCover ? 1 : .76;
-  const restHeight = rows / 1.18;
-  if (!onCover) previewLevels = previewLevels.map((level, i) => mix(level, Number(i === previewColor), animate ? .23 : 1));
+  const restHeight = rows / 1.18 * (onCover ? 1 : .64 + .36 * budgetIntensity);
+  if (!onCover) advanceRhythmPreview(now, animate);
   ctx.clearRect(0, 0, pixels, rows);
   for (let i = 0; i < bands; i++) {
     const left = Math.round(pixels * i / bands);
@@ -426,7 +432,8 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches) {
     const beat = Math.max(0, Math.cos(angle)) ** 3;
     const echo = Math.max(0, Math.cos(angle - Math.PI * .46)) ** 4;
     const band = position * categories.length;
-    const lift = onCover || !animate ? 0 : .14 * previewLevels[Math.floor(band)] * Math.sin(Math.PI * band) ** 2;
+    const index = Math.floor(band);
+    const lift = onCover || !animate ? 0 : .19 * previewLevels[index] * interpolate(categories[index].profile, band - index);
     const amplitude = restHeight * Math.min(1.18, 1 + intensity * (-.18 + .29 * beat + .10 * echo) + lift);
     ctx.drawImage(artwork, artwork.width * left / pixels, 0, artwork.width * (right - left) / pixels,
       artwork.height, left, (rows - amplitude) / 2, right - left, amplitude);
@@ -521,6 +528,7 @@ function renderBudgetWave(phase) {
 }
 
 function paintRhythmWave({ ctx, width, height }, elapsed, animate, handoff = null, form = 1) {
+  const opacity = ctx.globalAlpha;
   const response = animate ? 1 - Math.exp(-elapsed / 64) : 1;
   displayedShares = displayedShares.map((value, i) =>
     Math.abs(value - shares[i]) < .12 ? shares[i] : value + (shares[i] - value) * response);
@@ -557,12 +565,12 @@ function paintRhythmWave({ ctx, width, height }, elapsed, animate, handoff = nul
 
   ctx.save();
   if (form < 1) {
-    ctx.globalAlpha = 1 - form;
+    ctx.globalAlpha = (1 - form) * opacity;
     ctx.fillStyle = waveGradient(ctx, width * .014, width * span, budgetWaveStops);
     ctx.fill();
     ctx.globalCompositeOperation = "lighter";
   }
-  ctx.globalAlpha = form;
+  ctx.globalAlpha = form * opacity;
   ctx.fillStyle = paint;
   ctx.fill();
   ctx.restore();
@@ -573,13 +581,14 @@ function paintRhythmWave({ ctx, width, height }, elapsed, animate, handoff = nul
   verticalFade.addColorStop(.6, `rgba(0, 0, 0, ${mix(1, 2 / 3, form)})`);
   verticalFade.addColorStop(1, "#000");
   ctx.globalCompositeOperation = "destination-in";
+  ctx.globalAlpha = 1;
   ctx.fillStyle = verticalFade;
   ctx.fillRect(0, 0, width, height);
   ctx.restore();
 
   ctx.save();
   ctx.fillStyle = paint;
-  ctx.globalAlpha = .62 * form;
+  ctx.globalAlpha = .62 * form * opacity;
   ctx.fillRect(0, height - 1, width, 1);
   ctx.restore();
 }
@@ -1085,6 +1094,12 @@ function showScreen(next, focus = true) {
   $("#status").hidden = true;
   if (previous === "result" && next === "directory") resultScroll = window.scrollY;
   screen = next;
+  if (next === "intro") {
+    previewStarted = performance.now();
+    previewStep = -1;
+    previewLevels.fill(0);
+    paletteItems.forEach((item) => item.removeAttribute("data-active"));
+  }
   document.body.dataset.screen = next;
   $$(".screen").forEach((section) => { section.hidden = section.id !== next; });
   $(".studio-header").hidden = next === "cover" || next === "intro";
@@ -1130,8 +1145,9 @@ const toneAlbum = $(".album-art");
 const smoothStep = (progress) => progress * progress * (3 - 2 * progress);
 
 function carryRhythmToEqualizer() {
-  const from = budgetCanvas.getBoundingClientRect();
-  if (!from.width || !from.height) {
+  const introCanvas = screen === "intro" ? openingWaves.intro : null;
+  const from = (introCanvas ?? budgetCanvas).getBoundingClientRect();
+  if (!from.width || !from.height || (introCanvas && !introCanvas.parentElement.hasAttribute("data-beat"))) {
     showScreen("rhythm");
     return;
   }
@@ -1145,7 +1161,7 @@ function carryRhythmToEqualizer() {
   const bufferHeight = Math.max(from.height, to.height);
   const start = performance.now();
   rhythmHandoff = {
-    from, to, start, bufferWidth, bufferHeight, scale, scrollY: window.scrollY,
+    from, to, start, bufferWidth, bufferHeight, scale, scrollY: window.scrollY, introCanvas,
     budgetGeometry: budgetWaveGeometry(from.width),
   };
   rhythmCanvas.style.width = `${bufferWidth / scale}px`;
@@ -1179,8 +1195,19 @@ function renderRhythmHandoff(now, elapsed) {
 
   const drawing = clearWave(rhythmCanvas, width, height);
   if (!drawing) return;
-  if (form === 0) paintBudgetWave(drawing, signalPhase, budgetGeometry);
-  else paintRhythmWave(drawing, elapsed, true, handoff, form);
+  if (handoff.introCanvas) {
+    const { ctx } = drawing;
+    ctx.save();
+    ctx.globalAlpha = form;
+    paintRhythmWave(drawing, elapsed, true);
+    ctx.globalAlpha = 1 - form;
+    ctx.drawImage(handoff.introCanvas, 0, 0, width, height);
+    ctx.restore();
+  } else if (form === 0) {
+    paintBudgetWave(drawing, signalPhase, budgetGeometry);
+  } else {
+    paintRhythmWave(drawing, elapsed, true, handoff, form);
+  }
 }
 
 function revealRhythmConnections() {
@@ -1288,7 +1315,7 @@ function navigate(next, updateUrl = false) {
   }
   if (next === screen) return;
 
-  if (screen === "settings" && next === "rhythm" && !motionPreference.matches && rhythmCanvas.animate) {
+  if ((screen === "settings" || screen === "intro") && next === "rhythm" && !motionPreference.matches && rhythmCanvas.animate) {
     carryRhythmToEqualizer();
     return;
   }
@@ -1309,8 +1336,7 @@ function navigate(next, updateUrl = false) {
     return;
   }
 
-  const opening = (screen === "intro" && (next === "cover" || next === "settings")) ||
-    (next === "intro" && (screen === "cover" || screen === "settings"));
+  const opening = ["cover", "settings", "intro"].includes(screen) && ["cover", "settings", "intro"].includes(next);
   root.dataset.screenMotion = forward ? "forward" : "back";
   if (opening) root.dataset.openingMotion = "";
   const navigation = { destination: next, transition: null };
