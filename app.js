@@ -317,6 +317,7 @@ const mix = (start, end, progress) => start + (end - start) * progress;
 let openingArt;
 let introArt;
 let lastOpeningPaint = -Infinity;
+let coverSway = 0;
 const visibleOpeningWaves = new Set();
 const coverImages = $$("img", coverCanvas.parentElement);
 
@@ -427,10 +428,15 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches) {
   const onCover = canvas === coverCanvas;
   const artwork = onCover ? openingArt : (introArt ?? openingArt);
   const phase = animate ? (now / 1000 * (onCover ? coverTempo : .94)) % 1 : .17;
+  if (onCover && !coverPage.hasAttribute("data-launch")) {
+    coverSway = .036 * Math.sin(Math.PI * now / 1000 * coverTempo);
+  }
+  const sway = onCover && animate ? coverSway : 0;
   const intensity = onCover ? 1 : .76;
   const restHeight = rows / 1.18 * (onCover ? 1 : .64 + .36 * budgetIntensity);
   if (!onCover) advanceRhythmPreview(now, animate);
   ctx.clearRect(0, 0, pixels, rows);
+  let sourceLeft = 0;
   for (let i = 0; i < bands; i++) {
     const left = Math.round(pixels * i / bands);
     const right = Math.round(pixels * (i + 1) / bands);
@@ -442,8 +448,12 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches) {
     const index = Math.floor(band);
     const lift = onCover || !animate ? 0 : .19 * previewLevels[index] * interpolate(categories[index].profile, band - index);
     const amplitude = restHeight * Math.min(1.18, 1 + intensity * (-.18 + .29 * beat + .10 * echo) + lift);
-    ctx.drawImage(artwork, artwork.width * left / pixels, 0, artwork.width * (right - left) / pixels,
-      artwork.height, left, (rows - amplitude) / 2, right - left, amplitude);
+    const edge = right / pixels;
+    // Taper the sideways motion to zero at both edges of the cover.
+    const sourceRight = artwork.width * (edge + sway * Math.sin(Math.PI * edge) ** 2);
+    ctx.drawImage(artwork, sourceLeft, 0, sourceRight - sourceLeft, artwork.height,
+      left, (rows - amplitude) / 2, right - left, amplitude);
+    sourceLeft = sourceRight;
   }
   if (!onCover) paintPreviewColors(ctx, pixels, rows);
   canvas.parentElement.toggleAttribute("data-beat", true);
