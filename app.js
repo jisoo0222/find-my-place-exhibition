@@ -306,6 +306,7 @@ let signalFrame = 0;
 let signalTime = null;
 let signalPhase = .17;
 let displayedShares = [...defaults];
+const coverTempo = .8;
 const coverPeaks = [.61, .82, 1, .74, .58];
 const equalizerInks = categories.map(({ colors }, i) => colors[i === 0 ? 2 : 1]);
 const budgetWaveStops = [
@@ -357,8 +358,7 @@ Object.values(openingWaves).forEach((canvas) => openingWaveVisibility.observe(ca
 
 function shouldRenderSignal() {
   return !document.hidden && (screen === "settings" || screen === "rhythm" ||
-    (openingArt && visibleOpeningWaves.has(openingWaves[screen]) &&
-      (screen === "intro" || (!motionPreference.matches && !coverPage.hasAttribute("data-launch")))));
+    (openingArt && visibleOpeningWaves.has(openingWaves[screen]) && (screen === "intro" || !motionPreference.matches)));
 }
 
 function scheduleSignalFrame() {
@@ -412,7 +412,10 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches) {
   if (animate && now - lastOpeningPaint < 30) return;
   lastOpeningPaint = now;
 
-  const { width, height } = canvas.getBoundingClientRect();
+  // Size the bitmap from layout so the tuning transform can shrink it without interrupting the beat.
+  const zoom = siteScale();
+  const width = canvas.clientWidth * zoom;
+  const height = canvas.clientHeight * zoom;
   if (!width || !height) return;
   const maxResolution = Math.min(2, Math.sqrt(3_200_000 / (width * height)));
   sizeWaveCanvas(canvas, width, height, maxResolution);
@@ -423,7 +426,7 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches) {
   const bands = Math.min(pixels, 192);
   const onCover = canvas === coverCanvas;
   const artwork = onCover ? openingArt : (introArt ?? openingArt);
-  const phase = animate ? (now / 1000 * (onCover ? .8 : .94)) % 1 : .17;
+  const phase = animate ? (now / 1000 * (onCover ? coverTempo : .94)) % 1 : .17;
   const intensity = onCover ? 1 : .76;
   const restHeight = rows / 1.18 * (onCover ? 1 : .64 + .36 * budgetIntensity);
   if (!onCover) advanceRhythmPreview(now, animate);
@@ -1097,6 +1100,10 @@ function showScreen(next, focus = true) {
   const previous = screen;
   $("#status").hidden = true;
   if (previous === "result" && next === "directory") resultScroll = window.scrollY;
+  if (previous === "cover" && next === "settings") {
+    signalPhase = (performance.now() / 1000 * coverTempo) % 1;
+    signalTime = null;
+  }
   screen = next;
   if (next === "intro") {
     previewStarted = performance.now();
@@ -1309,7 +1316,6 @@ function resetCoverLaunch() {
   clearTimeout(coverLaunchTimer);
   delete coverPage.dataset.launch;
   coverStart.disabled = false;
-  if (screen === "cover") scheduleSignalFrame();
 }
 
 function launchCover() {
