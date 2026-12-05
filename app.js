@@ -31,6 +31,8 @@ const budgetRange = $("#budget-range");
 const dial = $("#budget-dial");
 const minBudget = Number(budgetRange.min);
 const maxBudget = Number(budgetRange.max);
+const coverPage = $("#cover");
+const coverStart = $("[data-step=settings]", coverPage);
 const coverCanvas = $("#cover-wave");
 const openingWaves = { cover: coverCanvas, intro: $("#intro-wave-canvas") };
 const budgetCanvas = $("#budget-wave");
@@ -54,6 +56,7 @@ let selectedByUser = false;
 let chartMode = "overlay";
 let statusTimer;
 let resultScroll;
+let coverLaunchTimer;
 
 function gradient(colors) {
   return `linear-gradient(180deg, ${colors[0]}, ${colors[1]} 63%, ${colors[2]})`;
@@ -354,7 +357,8 @@ Object.values(openingWaves).forEach((canvas) => openingWaveVisibility.observe(ca
 
 function shouldRenderSignal() {
   return !document.hidden && (screen === "settings" || screen === "rhythm" ||
-    (openingArt && visibleOpeningWaves.has(openingWaves[screen]) && (screen === "intro" || !motionPreference.matches)));
+    (openingArt && visibleOpeningWaves.has(openingWaves[screen]) &&
+      (screen === "intro" || (!motionPreference.matches && !coverPage.hasAttribute("data-launch")))));
 }
 
 function scheduleSignalFrame() {
@@ -1102,6 +1106,7 @@ function showScreen(next, focus = true) {
   }
   document.body.dataset.screen = next;
   $$(".screen").forEach((section) => { section.hidden = section.id !== next; });
+  if (previous === "cover") resetCoverLaunch();
   $(".studio-header").hidden = next === "cover" || next === "intro";
   $$(".studio-steps button").forEach((button) => {
     if (button.dataset.step === next || (next === "directory" && button.dataset.step === "result")) {
@@ -1300,8 +1305,35 @@ function finishHandoffs(reveal) {
 window.addEventListener("resize", () => finishHandoffs(true));
 motionPreference.addEventListener("change", () => finishHandoffs(true));
 
+function resetCoverLaunch() {
+  clearTimeout(coverLaunchTimer);
+  delete coverPage.dataset.launch;
+  coverStart.disabled = false;
+  if (screen === "cover") scheduleSignalFrame();
+}
+
+function launchCover() {
+  if (coverPage.hasAttribute("data-launch")) return;
+  const destination = coverStart.dataset.step;
+  if (motionPreference.matches) {
+    navigate(destination, true);
+    return;
+  }
+  coverPage.dataset.launch = "";
+  coverStart.disabled = true;
+  coverLaunchTimer = setTimeout(() => navigate(destination, true), 910);
+}
+
+motionPreference.addEventListener("change", () => {
+  if (motionPreference.matches && coverPage.hasAttribute("data-launch")) navigate(coverStart.dataset.step, true);
+});
+
 function navigate(next, updateUrl = false) {
-  if (next === (screenNavigation?.destination ?? screen)) return;
+  if (next === (screenNavigation?.destination ?? screen)) {
+    if (next === "cover") resetCoverLaunch();
+    return;
+  }
+  clearTimeout(coverLaunchTimer);
   screenNavigation?.transition.skipTransition();
   screenNavigation = null;
   finishHandoffs(false);
@@ -1357,7 +1389,9 @@ function navigate(next, updateUrl = false) {
 }
 
 history.scrollRestoration = "manual";
-$$("[data-step]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.step, true)));
+$$("[data-step]").forEach((button) => {
+  button.addEventListener("click", button === coverStart ? launchCover : () => navigate(button.dataset.step, true));
+});
 window.addEventListener("popstate", () => navigate(screenFromUrl()));
 window.addEventListener("hashchange", () => navigate(screenFromUrl()));
 
