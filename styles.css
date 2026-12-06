@@ -801,12 +801,6 @@ body[data-screen="rhythm"]:has(.rhythm[data-equalizer-demo]) > .studio-header { 
 .rhythm-wave canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .rhythm[data-wave-in-flight="travel"] .rhythm-layout,
 body[data-screen="rhythm"]:has(.rhythm[data-wave-in-flight]) > .studio-header { visibility: hidden; }
-.rhythm[data-wave-in-flight="travel"] .rhythm-wave canvas {
-  position: fixed;
-  z-index: 2;
-  inset: 0 auto auto 0;
-  transform-origin: top left;
-}
 .district-explorer {
   --board-gap: clamp(26px, 5vw, 78px);
   --district-gap: calc(16 * var(--u));
@@ -889,7 +883,7 @@ body[data-screen="rhythm"]:has(.rhythm[data-wave-in-flight]) > .studio-header { 
   padding: .65em .85em;
   border-radius: 9px;
 }
-.difference-readout > span:first-of-type { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25em .65em; }
+.difference-readout > span:first-of-type { font-weight: 700; }
 .difference-readout > span:last-of-type { grid-column: 2; color: var(--muted); }
 .album-info {
   display: flex;
@@ -1277,8 +1271,40 @@ body[data-screen="cards"]:has(.recommendations[data-comparison-guide]) > .studio
   place-items: center;
   pointer-events: none;
 }
-.directory-compare-dock .button { pointer-events: auto; box-shadow: 0 7px 24px #14182442; }
-#open-district-count { min-width: 1.65em; border-radius: 99px; background: #ffffff26; text-align: center; }
+.directory-compare-tray {
+  display: flex;
+  align-items: center;
+  gap: clamp(7px, 1vw, 13px);
+  max-width: calc(100% - 20px);
+  padding: 5px 5px 5px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--action-radius);
+  background: #f7f8fbf5;
+  box-shadow: 0 7px 24px #14182435;
+  pointer-events: auto;
+}
+.directory-compare-tones { display: flex; align-items: center; padding-inline-end: 2px; }
+.directory-compare-tones .tone-art {
+  --preview-width: clamp(21px, 4.8vw, 37px);
+  --u: calc(var(--preview-width) / 175);
+  width: var(--preview-width);
+  aspect-ratio: 3 / 4;
+  border: 1.5px solid white;
+  border-radius: 5px;
+  box-shadow: 0 2px 4px #14182438;
+}
+.directory-compare-tones .tone-art + .tone-art { margin-inline-start: -5px; }
+.directory-compare-tray .button { gap: 6px; padding-inline: 10px; }
+#open-district-count {
+  display: grid;
+  place-items: center;
+  min-width: 1.55em;
+  min-height: 1.55em;
+  border-radius: 99px;
+  background: #ffffff26;
+  font-family: var(--numbers);
+  font-variant-numeric: tabular-nums;
+}
 .directory-sort {
   display: flex;
   align-items: center;
@@ -1807,6 +1833,32 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
   .intro-heading { margin-bottom: 9px; }
   .intro-wave { --intro-wave-height: clamp(48px, 17svh, 78px); }
   .intro-actions { margin-top: 11px; }
+  .screen.rhythm { padding-block: max(54px, calc(76 * var(--u))) 8px; }
+  .rhythm-layout {
+    grid-template-areas: "copy controls" "actions controls";
+    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 8px clamp(10px, 3vw, 28px);
+  }
+  .rhythm .display-title { font-size: clamp(30px, 12svh, 54px); }
+  .rhythm-budget { min-height: 30px; margin-top: 6px; padding-block: 4px; }
+  .tone-preview { flex: none; margin-top: 8px; }
+  .tone-preview .tone-art { flex: none; height: clamp(56px, 23svh, 95px); min-height: 0; }
+  .tone-preview figcaption { min-height: 0; padding-block: 5px; }
+  .weight-controls { gap: 8px; }
+  .weights { gap: 4px; padding-top: 4px; }
+  .weight-slider { height: clamp(65px, 29svh, 112px); margin-top: 6px; }
+  .allocation { margin-top: 5px; font-size: clamp(20px, 7svh, 30px); }
+  .rhythm-wave { flex: 1 0 clamp(47px, 18svh, 75px); max-height: 80px; }
+}
+@media (max-width: 640px) and (max-height: 420px) and (orientation: landscape) {
+  body[data-screen="rhythm"] > .studio-header {
+    height: 44px;
+    grid-template: 1fr / auto 1fr;
+    gap: 10px;
+    justify-items: stretch;
+  }
+  .rhythm .weight-title { font-size: clamp(9px, 1.8vw, 11px); }
 }
 @media (orientation: portrait), (max-width: 520px) {
   :root { --opening-wave-axis: calc(50svh / var(--site-scale)); }

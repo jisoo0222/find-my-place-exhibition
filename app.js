@@ -1083,6 +1083,8 @@ function applyCardState(container, flips) {
   if (container === directoryList) {
     directoryCompareDock.hidden = directoryFlips.size < 2;
     $("#open-district-count").textContent = directoryFlips.size;
+    $(".directory-compare-tones", directoryCompareDock).innerHTML = [...directoryFlips].slice(0, 3).map((index) =>
+      `<span class="tone-art" style="${toneStyle(districtTone(districts[index]))}">${toneMarkup}</span>`).join("");
   }
 }
 
@@ -1280,13 +1282,11 @@ function comparisonShares(place) {
 const colorComposite = $(".color-composite", colorPanel);
 const differenceReadout = $("#color-difference-readout");
 const differenceCategory = $("#difference-category");
-const differenceStrength = $("#difference-strength");
 const differenceWeights = $("#difference-shares");
 let differenceColors = [];
 let differenceShares = [];
 
 function renderColorDifference(index, comparison) {
-  // Use the same sampled gradient for the artwork and the readout, so brighter bands report a greater difference.
   const personal = toneProfile(myTone);
   const district = districtProfiles[index];
   differenceShares = comparison;
@@ -1306,11 +1306,8 @@ inspectTone(colorComposite, differenceReadout, (position) => {
   const start = Math.floor(offset);
   const end = Math.ceil(offset);
   const color = differenceColors[start].map((channel, i) => channel + (differenceColors[end][i] - channel) * (offset - start));
-  const strength = Math.round(perceptualColor(color)[0] * 100);
   const index = toneAtPosition(shares, position);
   const weightText = `나 ${shares[index]}% · ${districts[Number(resultDistrict.value)].name} ${differenceShares[index]}%`;
-  const strengthText = `색 차이 ${strength} / 100`;
-  if (differenceStrength.textContent !== strengthText) differenceStrength.textContent = strengthText;
   if (differenceWeights.textContent !== weightText || differenceCategory.textContent !== categories[index].label) {
     differenceCategory.textContent = categories[index].label;
     differenceWeights.textContent = weightText;
@@ -1630,11 +1627,11 @@ const introScreen = $("#intro");
 const studioHeader = $(".studio-header");
 const budgetInterface = [studioHeader, ...$$(".page-heading, .budget-dial", budgetScreen)];
 const rhythmScreen = $("#rhythm");
-const rhythmInterface = [studioHeader, $(".rhythm-layout", rhythmScreen)];
+const rhythmInterface = [studioHeader, ...$$(".rhythm-copy, .weights, .rhythm-actions", rhythmScreen)];
 const equalizerGuide = $("#equalizer-guide");
 let equalizerDemo = null;
 let equalizerDemoShown = false;
-const waveTravelDuration = 980;
+const waveTravelDuration = 1120;
 const waveSettleDuration = 220;
 const recommendationsScreen = $("#cards");
 const recommendationsInterface = [studioHeader, ...$$(".page-heading, .ranked-districts, .album-info", recommendationsScreen)];
@@ -1787,6 +1784,9 @@ function finishIntroHandoff(reveal = false) {
 function carryRhythmToEqualizer() {
   const fromIntro = screen === "intro";
   const sourceCanvas = fromIntro ? openingWaves.intro : budgetCanvas;
+  if (fromIntro && !sourceCanvas.parentElement.hasAttribute("data-beat") && (openingArt || introCarryWidth)) {
+    renderOpeningWave(sourceCanvas, performance.now(), true, true);
+  }
   const from = sourceCanvas.getBoundingClientRect();
   if (!from.width || !from.height || (fromIntro && !sourceCanvas.parentElement.hasAttribute("data-beat"))) {
     showScreen("rhythm");
@@ -1799,22 +1799,20 @@ function carryRhythmToEqualizer() {
   rhythmScreen.inert = true;
   window.scrollTo(0, 0);
   const to = rhythmArt.getBoundingClientRect();
-  const scale = siteScale();
-  const bufferWidth = Math.max(from.width, to.width);
-  const bufferHeight = Math.max(from.height, to.height);
+  coverFlowWave.hidden = false;
+  const { width, height } = coverFlowWave.getBoundingClientRect();
+  sizeWaveCanvas(coverFlowWave, width, height, Math.min(2, Math.sqrt(3_200_000 / (width * height))));
   const start = performance.now();
   rhythmHandoff = {
-    from, to, start, bufferWidth, bufferHeight, scale, scrollY: window.scrollY, sourceCanvas,
+    from, to, start, layerWidth: width, layerHeight: height, scrollY: window.scrollY, sourceCanvas,
   };
-  rhythmCanvas.style.width = `${bufferWidth / scale}px`;
-  rhythmCanvas.style.height = `${bufferHeight / scale}px`;
-  sizeWaveCanvas(rhythmCanvas, bufferWidth, bufferHeight);
   renderRhythmHandoff(start, 0);
+  scheduleSignalFrame();
 }
 
 function renderRhythmHandoff(now, elapsed) {
   const handoff = rhythmHandoff;
-  const { from, to, start, bufferWidth, bufferHeight, scale, scrollY, sourceCanvas } = handoff;
+  const { from, to, start, layerWidth, layerHeight, scrollY, sourceCanvas } = handoff;
   const age = now - start;
   if (age >= waveTravelDuration) {
     finishRhythmHandoff(true);
@@ -1828,17 +1826,16 @@ function renderRhythmHandoff(now, elapsed) {
   const height = mix(from.height, to.height, move);
   const x = mix(from.left, to.left, move);
   const y = mix(from.top, to.top + scrollY - window.scrollY, move);
-  rhythmCanvas.style.transform = `translate(${x / scale}px, ${y / scale}px) scale(${width / bufferWidth}, ${height / bufferHeight})`;
-
-  const drawing = clearWave(rhythmCanvas, width, height);
+  const drawing = clearWave(coverFlowWave, layerWidth, layerHeight);
   if (!drawing) return;
   const { ctx } = drawing;
   ctx.save();
   ctx.globalAlpha = 1 - form;
-  ctx.drawImage(sourceCanvas, 0, 0, width, height);
+  ctx.drawImage(sourceCanvas, x, y, width, height);
   if (form > 0) {
+    renderRhythmWave(elapsed, true);
     ctx.globalAlpha = form;
-    paintRhythmWave(drawing, elapsed, true);
+    ctx.drawImage(rhythmCanvas, x, y, width, height);
   }
   ctx.restore();
 }
@@ -1847,9 +1844,9 @@ function finishRhythmHandoff(reveal = false) {
   if (!rhythmHandoff) return;
   rhythmHandoff = null;
   rhythmScreen.inert = false;
-  rhythmCanvas.removeAttribute("style");
-  delete rhythmScreen.dataset.waveInFlight;
   renderRhythmWave(0, !motionPreference.matches);
+  coverFlowWave.hidden = true;
+  delete rhythmScreen.dataset.waveInFlight;
   if (reveal) {
     revealScreen(rhythmScreen, rhythmInterface);
     startEqualizerDemo(1100);
