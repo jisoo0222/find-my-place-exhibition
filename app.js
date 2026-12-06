@@ -42,6 +42,7 @@ const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 const weightBox = $("#weights");
 const list = $("#districts");
 const directoryList = $("#all-districts");
+const directorySort = $("#directory-sort");
 const resultDistrict = $("#result-district");
 const directoryComparison = $("#directory-comparison");
 const directoryCompareDock = $(".directory-compare-dock");
@@ -277,8 +278,8 @@ dial.addEventListener("pointermove", (event) => {
   });
 });
 
-weightBox.innerHTML = categories.map(({ label, colors }, i) => `
-  <label class="weight" style="--gradient:${gradient(colors)};--connection-delay:${i * 43}ms;--connection-color:${colors[1]}">
+weightBox.innerHTML = categories.map(({ label, colors }) => `
+  <label class="weight" style="--gradient:${gradient(colors)};--slider-ink:${colors[1]}">
     <span class="weight-title">${label}</span>
     <span class="weight-slider">
       <input type="range" min="0" max="100" aria-label="${label} 비중">
@@ -928,23 +929,27 @@ const toneOrder = [2, 0, 4, 3, 1];
 const paletteLab = categories.map(({ colors }) => colors.map((color) => perceptualColor(rgbChannels(color))));
 const colorHex = (rgb) => "#" + rgb.map((channel) => Math.round(channel * 255).toString(16).padStart(2, "0")).join("");
 
-function toneForWeights(weights) {
+function toneZones(weights) {
   let position = 0;
-  const zones = toneOrder.filter((i) => weights[i] > 0).map((i) => {
+  return toneOrder.filter((i) => weights[i] > 0).map((i) => {
     const start = position;
     position += weights[i] / 100;
-    const [light, middle, dark] = paletteLab[i];
-    return { start, end: position, light, middle: i === 0 || i === 4 ? dark : middle, dark };
+    return { index: i, start, end: position };
   });
-  const feather = .15;
-  const edge = (distance) => {
-    const t = clamp((distance + feather) / (2 * feather), 0, 1);
-    return t * t * (3 - 2 * t);
-  };
+}
+
+function toneEdge(distance) {
+  return smoothStep(clamp((distance + .15) / .30, 0, 1));
+}
+
+function toneForWeights(weights) {
+  const zones = toneZones(weights);
   const sample = (y) => {
     const paint = [0, 0, 0];
-    zones.forEach(({ start, end, light, middle, dark }, i) => {
-      const mask = (i === 0 ? 1 : edge(y - start)) - (i === zones.length - 1 ? 0 : edge(y - end));
+    zones.forEach(({ index, start, end }, i) => {
+      const [light, mid, dark] = paletteLab[index];
+      const middle = index === 0 || index === 4 ? dark : mid;
+      const mask = (i === 0 ? 1 : toneEdge(y - start)) - (i === zones.length - 1 ? 0 : toneEdge(y - end));
       const highlight = .26 * (1 - y) ** 1.4;
       const depth = .18 * y ** 1.4;
       for (let k = 0; k < 3; k++) {
@@ -1010,9 +1015,9 @@ const cardFlipIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
   <path d="M20.7 3.5v3.6h-3.6"/>
 </svg>`;
 
-function districtCard({ place, index }, position) {
+function districtCard({ place, index, metricRank }, position) {
   const isRecommendation = position !== undefined;
-  const rank = isRecommendation ? rankLabel(position + 1) : "";
+  const rank = isRecommendation ? rankLabel(position + 1) : metricRank ? rankLabel(metricRank) : "";
   const title = `${rank ? rank + "위 " : ""}${place.name}`;
   const detailsId = `${isRecommendation ? "recommended" : "directory"}-district-${index}`;
   const summary = metricSummaries(place);
@@ -1058,9 +1063,11 @@ function applyCardState(container, flips) {
     $("#compare-label").textContent = `${districts[selectedDistrict].name} 비교`;
     const place = districts[selectedDistrict];
     const label = $("#recommendation-tone-name");
+    $("#mine-summary").innerHTML = `<span>예산 ${money(budget)} · 월세 ${money(place.rent)}만 원</span>
+      <strong>${budgetStatus(place.rent)}</strong>`;
     if (label.textContent !== place.name) {
       label.textContent = place.name;
-      paintTones("#recommendation-tone", districtTone(place));
+      paintTones("#recommendation-tone", toneForWeights(comparisonShares(place)));
       if (!list.closest(".recommendations").hasAttribute("data-tone-in-flight")) revealRecommendationMatch();
     }
   }
@@ -1106,10 +1113,10 @@ function startRecommendationGuide() {
     matchReveal.forEach((animation) => animation?.cancel());
     recommendationsScreen.dataset.comparisonGuide = "personal";
     recommendationGuide.setAttribute("aria-hidden", "false");
-    recommendationGuideCopy.textContent = "다섯 색은 생활 기준을 뜻해요. 중요하게 고른 기준의 색이 내 색에 더 많이 담겨요.";
+    recommendationGuideCopy.textContent = "내가 높게 고른 생활 기준일수록 그 색이 넓어져요.";
   }, 260), setTimeout(() => {
     recommendationsScreen.dataset.comparisonGuide = "pair";
-    recommendationGuideCopy.textContent = "동네 색에는 그 지역의 생활환경이 담겨요. 내 색 옆에 놓고 어디가 닮았는지 살펴보세요.";
+    recommendationGuideCopy.textContent = "동네의 생활 지표도 같은 다섯 색으로 보여줘요. 색을 가리키면 항목과 비중을 볼 수 있어요.";
     revealRecommendationMatch();
   }, 2510), setTimeout(stopRecommendationGuide, 5260)];
   return true;
@@ -1117,6 +1124,53 @@ function startRecommendationGuide() {
 
 list.addEventListener("pointerdown", stopRecommendationGuide);
 list.addEventListener("focusin", stopRecommendationGuide);
+
+const toneWeightReadout = $("#tone-weight-readout");
+$$("[data-tone-source]").forEach((button) => {
+  let index = toneOrder[0];
+  const weights = () => button.dataset.toneSource === "personal" || selectedDistrict == null
+    ? shares : comparisonShares(districts[selectedDistrict]);
+  const showWeight = (value, values) => {
+    index = value;
+    const { label, colors } = categories[index];
+    const name = $("span", toneWeightReadout);
+    const percentage = $("strong", toneWeightReadout);
+    const valueText = `${values[index]}%`;
+    if (name.textContent !== label || percentage.textContent !== valueText) {
+      name.textContent = label;
+      percentage.textContent = valueText;
+      toneWeightReadout.style.setProperty("--readout-ink", colors[1]);
+    }
+    toneWeightReadout.hidden = false;
+  };
+  const readPointer = (event) => {
+    const box = button.getBoundingClientRect();
+    const position = clamp((event.clientY - box.top) / box.height, 0, 1);
+    const values = weights();
+    const zones = toneZones(values);
+    const zone = zones.find(({ end }) => position < end) ?? zones.at(-1);
+    showWeight(zone.index, values);
+  };
+  const stepWeight = (step) => {
+    const next = (toneOrder.indexOf(index) + step + toneOrder.length) % toneOrder.length;
+    showWeight(toneOrder[next], weights());
+  };
+  const hide = () => { toneWeightReadout.hidden = true; };
+  button.addEventListener("pointermove", readPointer);
+  button.addEventListener("pointerleave", hide);
+  button.addEventListener("blur", hide);
+  button.addEventListener("click", (event) => {
+    stopRecommendationGuide();
+    if (event.detail) readPointer(event);
+    else stepWeight(1);
+  });
+  button.addEventListener("focus", () => showWeight(toneOrder[0], weights()));
+  button.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    stepWeight(event.key === "ArrowDown" ? 1 : -1);
+  });
+});
 
 function renderRecommendations() {
   const places = recommendedPlaces();
@@ -1131,8 +1185,26 @@ function renderRecommendations() {
 
 const alphabeticalDistricts = districts.map((place, index) => ({ place, index }))
   .sort((a, b) => a.place.name.localeCompare(b.place.name, "ko"));
-directoryList.innerHTML = alphabeticalDistricts.map((entry) => districtCard(entry)).join("");
-applyCardState(directoryList, directoryFlips);
+categories.forEach(({ label }, i) => directorySort.add(new Option(`${label} 순위`, String(i))));
+
+function renderDirectory() {
+  const mode = directorySort.value;
+  const entries = alphabeticalDistricts.map((entry) => {
+    const metricRank = mode === "name" ? null : mode === "rent" ?
+      entry.place.rent : regionIndicators(entry.place)[Number(mode)].rank;
+    return { ...entry, metricRank };
+  });
+  if (mode !== "name") entries.sort((a, b) => a.metricRank - b.metricRank);
+  if (mode === "rent") {
+    const rents = entries.map(({ metricRank }) => metricRank);
+    entries.forEach((entry) => { entry.metricRank = rents.indexOf(entry.metricRank) + 1; });
+  }
+  directoryList.innerHTML = entries.map((entry) => districtCard(entry)).join("");
+  applyCardState(directoryList, directoryFlips);
+}
+
+directorySort.addEventListener("change", renderDirectory);
+renderDirectory();
 
 [[list, currentFlips], [directoryList, directoryFlips]].forEach(([container, flips]) => {
   container.addEventListener("click", (event) => {
@@ -1479,10 +1551,7 @@ const rhythmScreen = $("#rhythm");
 const equalizerGuide = $("#equalizer-guide");
 let equalizerDemo = null;
 let equalizerDemoShown = false;
-const rhythmInterface = $$(".rhythm-copy, .weights, .rhythm-actions", rhythmScreen);
-const rhythmTraces = $(".rhythm-traces", rhythmScreen);
 const waveTravelDuration = 980;
-const tuningDuration = 890;
 const recommendationsScreen = $("#cards");
 const recommendationsInterface = [studioHeader, ...$$(".page-heading, .ranked-districts, .album-info", recommendationsScreen)];
 const tonePreview = $(".tone-preview .tone-art");
@@ -1663,13 +1732,8 @@ function renderRhythmHandoff(now, elapsed) {
   const handoff = rhythmHandoff;
   const { from, to, start, bufferWidth, bufferHeight, scale, scrollY, sourceCanvas } = handoff;
   const age = now - start;
-  if (age >= waveTravelDuration + tuningDuration) {
-    finishRhythmHandoff(true);
-    return;
-  }
   if (age >= waveTravelDuration) {
-    if (rhythmScreen.dataset.waveInFlight === "travel") revealRhythmConnections();
-    renderRhythmWave(elapsed, true);
+    finishRhythmHandoff(true);
     return;
   }
 
@@ -1693,43 +1757,17 @@ function renderRhythmHandoff(now, elapsed) {
   ctx.restore();
 }
 
-function revealRhythmConnections() {
-  rhythmCanvas.removeAttribute("style");
-  rhythmScreen.inert = false;
-  rhythmScreen.dataset.waveInFlight = "tune";
-  const wave = rhythmArt.getBoundingClientRect();
-  const layout = rhythmTraces.parentElement.getBoundingClientRect();
-  const strength = wave.height * (.25 + budgetIntensity * .66);
-  const amplitudes = displayedShares.map((value) => (value / 100) ** .32);
-  rhythmTraces.setAttribute("viewBox", `0 0 ${layout.width} ${layout.height}`);
-  rhythmTraces.innerHTML = weightRows.map((row, i) => {
-    const thumb = $(".weight-thumb", row).getBoundingClientRect();
-    const position = (i + .5) / weightRows.length;
-    const fromX = wave.left - layout.left + wave.width * position;
-    const toX = thumb.left + thumb.width / 2 - layout.left;
-    const toY = thumb.top + thumb.height / 2 - layout.top;
-    const bar = sampleWave(position * graphWidth, amplitudes, "profile", strength);
-    const fromY = Math.max(toY + 10, Math.min(wave.bottom - bar * .74, window.innerHeight - 10) - layout.top);
-    const bend = (fromY - toY) / 2;
-    return `<path d="M${fromX} ${fromY} C${fromX} ${fromY - bend} ${toX} ${toY + bend} ${toX} ${toY}"
-      stroke="${equalizerInks[i]}" pathLength="1" style="--connection-delay:${i * 43}ms"/>`;
-  }).join("");
-  rhythmTraces.removeAttribute("hidden");
-  revealScreen(rhythmScreen, []);
-}
-
 function finishRhythmHandoff(reveal = false) {
   if (!rhythmHandoff) return;
   rhythmHandoff = null;
   rhythmScreen.inert = false;
-  const stillTraveling = rhythmScreen.dataset.waveInFlight === "travel";
   rhythmCanvas.removeAttribute("style");
   delete rhythmScreen.dataset.waveInFlight;
-  rhythmTraces.setAttribute("hidden", "");
-  rhythmTraces.replaceChildren();
   renderRhythmWave(0, !motionPreference.matches);
-  if (reveal && stillTraveling) revealScreen(rhythmScreen, rhythmInterface);
-  if (reveal) startEqualizerDemo(210);
+  if (reveal) {
+    revealScreen(rhythmScreen, []);
+    startEqualizerDemo(210);
+  }
 }
 
 function startEqualizerDemo(delay) {

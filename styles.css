@@ -645,7 +645,7 @@ body[data-screen="rhythm"] > .studio-header { transition: opacity 240ms ease-out
 body[data-screen="rhythm"]:has(.rhythm[data-equalizer-demo]) > .studio-header { opacity: .24; }
 .rhythm[data-equalizer-demo] .weight-thumb, .rhythm[data-equalizer-demo] .weight-track i { transition: none; }
 .rhythm[data-equalizer-demo] .weight[data-demo-channel] .weight-thumb {
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--connection-color) 34%, transparent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--slider-ink) 34%, transparent);
 }
 .equalizer-guide {
   position: absolute;
@@ -802,48 +802,12 @@ body[data-screen="rhythm"]:has(.rhythm[data-equalizer-demo]) > .studio-header { 
 .rhythm :is(.rhythm-copy, .weights, .rhythm-actions) { transition: opacity 280ms ease-out; }
 .rhythm[data-wave-in-flight="travel"] :is(.rhythm-copy, .weights, .rhythm-actions),
 body[data-screen="rhythm"]:has(.rhythm[data-wave-in-flight]) > .studio-header { opacity: .17; }
-.rhythm[data-wave-in-flight="tune"] :is(.rhythm-copy, .rhythm-actions) { opacity: .3; }
 .rhythm[data-wave-in-flight="travel"] .rhythm-wave canvas {
   position: fixed;
   z-index: 2;
   inset: 0 auto auto 0;
   transform-origin: top left;
 }
-.rhythm-traces {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.rhythm-traces path {
-  fill: none;
-  stroke-width: 2.8;
-  stroke-linecap: round;
-  stroke-dasharray: 1 1;
-  animation: connect-rhythm 590ms ease-in-out var(--connection-delay) both;
-}
-.rhythm[data-wave-in-flight="tune"] .weight-thumb {
-  animation: receive-rhythm 210ms ease-out calc(var(--connection-delay) + 398ms) both;
-}
-.rhythm[data-wave-in-flight="tune"] .tone-preview .tone-art {
-  animation: reveal-tone 425ms cubic-bezier(.22, .61, .36, 1) 230ms both;
-}
-@keyframes connect-rhythm {
-  0% { stroke-dashoffset: 1; opacity: 0; }
-  14% { opacity: .9; }
-  74% { stroke-dashoffset: 0; opacity: .9; }
-  100% { stroke-dashoffset: 0; opacity: 0; }
-}
-@keyframes receive-rhythm {
-  48% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--connection-color) 46%, transparent); scale: 1.12; }
-}
-@keyframes reveal-tone {
-  from { clip-path: inset(100% 0 0); }
-  to { clip-path: inset(0); }
-}
-
 .district-explorer {
   --board-gap: clamp(26px, 5vw, 78px);
   --district-gap: calc(16 * var(--u));
@@ -855,6 +819,7 @@ body[data-screen="rhythm"]:has(.rhythm[data-wave-in-flight]) > .studio-header { 
   margin-top: calc(47 * var(--u));
 }
 .district-board {
+  position: relative;
   display: grid;
   /* Keep the square album as tall as two rows of 3:4 cards. */
   width: min(100%, calc((100cqh * 17 + var(--district-gap) * 7) / 8 + var(--board-gap)));
@@ -862,6 +827,7 @@ body[data-screen="rhythm"]:has(.rhythm[data-wave-in-flight]) > .studio-header { 
   grid-template-columns: minmax(0, calc(((100% - var(--board-gap)) * 8 - var(--district-gap) * 7) / 17)) minmax(0, 1fr);
   gap: var(--board-gap);
 }
+.recommendation-album { position: relative; min-width: 0; }
 .album {
   display: flex;
   flex-direction: column;
@@ -886,6 +852,36 @@ body[data-screen="rhythm"]:has(.rhythm[data-wave-in-flight]) > .studio-header { 
   white-space: nowrap;
 }
 .album-pair-labels span { padding: 3px .65em; border-radius: 99px; background: #171a29e8; }
+.tone-inspection-controls { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; }
+.tone-inspection-controls button { border: 0; background: transparent; cursor: crosshair; }
+.tone-inspection-controls button:focus-visible { outline: 2px solid #fff; outline-offset: -5px; }
+.recommendations[data-comparison-guide="personal"] .tone-inspection-controls { grid-template-columns: 1fr; }
+.recommendations[data-comparison-guide="personal"] [data-tone-source="district"] { display: none; }
+.tone-weight-readout {
+  position: absolute;
+  z-index: 4;
+  inset: auto auto calc(100% + 6px) 50%;
+  translate: -50% 0;
+  display: inline-flex;
+  align-items: center;
+  gap: .6em;
+  width: max-content;
+  padding: .45em .72em;
+  border: 1px solid var(--rule);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: clamp(12px, 1.22vw, 17px);
+  pointer-events: none;
+}
+.tone-weight-readout::before {
+  content: "";
+  width: .7em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--readout-ink);
+}
+.tone-weight-readout strong { font-variant-numeric: tabular-nums; }
 .album-info {
   display: flex;
   flex: none;
@@ -898,8 +894,9 @@ body[data-screen="rhythm"]:has(.rhythm[data-wave-in-flight]) > .studio-header { 
   color: #fff;
 }
 .album-info h2 { font: 500 calc(26 * var(--u)) / 1.25 "Chakra Petch", Pretendard, sans-serif; }
-.album-info p { color: #dee4f5; font-size: calc(15 * var(--u)); white-space: nowrap; padding-bottom: 4px; }
-.recommendations[data-tone-in-flight] :is(.page-heading, .ranked-districts, .album),
+.album-info p { display: grid; gap: 2px; color: #dee4f5; font-size: calc(15 * var(--u)); padding-bottom: 4px; }
+.album-info p strong { color: white; font-weight: 650; }
+.recommendations[data-tone-in-flight] :is(.page-heading, .ranked-districts, .recommendation-album),
 body[data-screen="cards"]:has(.recommendations[data-tone-in-flight]) > .studio-header { visibility: hidden; }
 .recommendations :is(.page-heading, .district-card),
 body[data-screen="cards"] > .studio-header { transition: opacity 240ms ease-out; }
@@ -909,9 +906,8 @@ body[data-screen="cards"]:has(.recommendations[data-comparison-guide]) > .studio
 .recommendation-guide {
   position: absolute;
   z-index: 3;
-  inset: clamp(58px, 12svh, 114px) auto auto 50%;
-  width: min(calc(100% - 32px), 650px);
-  translate: -50% 0;
+  inset: auto auto clamp(48px, 10svh, 94px) clamp(10px, 1.6vw, 22px);
+  width: min(40%, 490px);
   padding: clamp(9px, 1.4vw, 18px);
   border: 1px solid var(--rule);
   border-radius: 12px;
@@ -919,7 +915,7 @@ body[data-screen="cards"]:has(.recommendations[data-comparison-guide]) > .studio
   color: var(--action-fill);
   font-size: clamp(14px, 1.65vw, 22px);
   line-height: 1.45;
-  text-align: center;
+  text-align: left;
   word-break: keep-all;
   opacity: 0;
   visibility: hidden;
@@ -927,12 +923,9 @@ body[data-screen="cards"]:has(.recommendations[data-comparison-guide]) > .studio
   transition: opacity 240ms ease-out, visibility 240ms;
 }
 .recommendations[data-comparison-guide] .recommendation-guide { opacity: 1; visibility: visible; }
-#recommendation-color-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px 14px; margin-top: 8px; }
+#recommendation-color-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; }
 #recommendation-color-legend li { display: flex; align-items: center; gap: .32em; font-size: clamp(10px, 1.06vw, 14px); }
 #recommendation-color-legend i { width: .68em; aspect-ratio: 1; border-radius: 50%; background: var(--color); }
-@media (max-width: 640px) {
-  .recommendation-guide { inset-block-start: 82px; }
-}
 .tone-flight {
   position: fixed;
   z-index: 4;
@@ -1273,10 +1266,26 @@ body[data-screen="cards"]:has(.recommendations[data-comparison-guide]) > .studio
 }
 .directory-compare-dock .button { pointer-events: auto; box-shadow: 0 7px 24px #14182442; }
 #open-district-count { min-width: 1.65em; border-radius: 99px; background: #ffffff26; text-align: center; }
+.directory-sort {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  font-size: clamp(12px, 1.15vw, 16px);
+  color: var(--muted);
+}
+.directory-sort select {
+  padding: 6px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 99px;
+  background: white;
+  color: var(--ink);
+  cursor: pointer;
+}
 .directory-comparison {
-  width: min(calc(100% - 24px), 1050px);
+  width: min(calc(100% - 24px), 1320px);
   max-width: none;
-  max-height: 88svh;
+  max-height: 92svh;
   padding: clamp(13px, 2.5vw, 30px);
   border: 1px solid var(--rule);
   border-radius: 17px;
@@ -1288,12 +1297,17 @@ body[data-screen="cards"]:has(.recommendations[data-comparison-guide]) > .studio
 body:has(.directory-comparison[open]) { overflow: hidden; }
 .directory-comparison-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .directory-comparison-heading h2 { font-size: clamp(22px, 3vw, 40px); }
-.district-table-frame { max-height: 68svh; overflow: auto; }
+.district-table-frame { max-height: 76svh; overflow: auto; }
 #open-district-table { width: max-content; min-width: 100%; border-spacing: 0; }
 #open-district-table :is(th, td) { padding: 8px clamp(7px, 1.3vw, 18px); border-bottom: 1px solid var(--rule); text-align: center; }
 #open-district-table thead th { min-width: clamp(122px, 16vw, 210px); }
 #open-district-table th:first-child { position: sticky; z-index: 1; left: 0; min-width: 100px; background: var(--surface); text-align: left; }
-#open-district-table .tone-art { height: 58px; margin-bottom: 5px; border-radius: 6px; }
+#open-district-table .tone-art {
+  width: min(100%, clamp(90px, 13vw, 160px));
+  aspect-ratio: 3 / 4;
+  margin: 0 auto 7px;
+  border-radius: 7px;
+}
 @media (max-width: 640px) {
   #open-district-table thead th { min-width: clamp(94px, 27vw, 122px); }
   #open-district-table th:first-child { min-width: 76px; }
@@ -1659,10 +1673,13 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
     width: min(100%, max(var(--min-board-width), calc((100cqh - var(--album-size) - var(--board-gap)) * 9 / 8 + 7 * var(--district-gap) / 8)));
     grid-template-columns: minmax(0, 1fr);
   }
-  .album { width: var(--album-size); }
+  .recommendation-album { width: var(--album-size); }
   .album-info { flex-direction: column; align-items: flex-start; gap: 2px; padding: 5px 6px; }
   .album-info h2 { font-size: clamp(12px, 3.5vw, 16px); }
   .album-info p { font-size: clamp(9px, 2.5vw, 11px); }
+  .recommendation-guide { inset: 0 0 auto auto; width: calc(100% - var(--album-size) - 10px); font-size: clamp(11px, 3.25vw, 14px); }
+  #recommendation-color-legend { gap: 3px 6px; margin-top: 5px; }
+  .tone-weight-readout { left: 0; translate: none; }
 }
 @media (max-width: 640px) and (min-height: 740px) and (orientation: portrait) {
   .district-explorer {

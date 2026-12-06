@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#f7f8fb">
   <title>Find My Place</title>
   <meta name="description" content="나와 같은 리듬의 서울을 찾는 인터랙티브 프로젝트, Find My Place의 체험과 디자인 과정.">
-  <link rel="stylesheet" href="styles.css?v=rhythm-motion-and-district-cards">
+  <link rel="stylesheet" href="styles.css?v=tone-inspection-and-directory-sort">
   <link rel="stylesheet" href="exhibition.css">
   <link rel="stylesheet" href="assets/exhibition/illustrations.css">
   <script src="district-data.js" defer></script>
-  <script src="app.js?v=rhythm-motion-and-district-cards" defer></script>
+  <script src="app.js?v=tone-inspection-and-directory-sort" defer></script>
   <script src="assets/exhibition/illustrations.js" defer></script>
   <script src="exhibition.js" defer></script>
 </head>
@@ -158,7 +158,6 @@
             <canvas id="rhythm-wave"></canvas>
           </div>
         </div>
-        <svg class="rhythm-traces" aria-hidden="true" hidden></svg>
         <div class="page-actions rhythm-actions">
           <button class="button back" type="button" data-step="intro" aria-label="다섯 생활 리듬으로"><span class="button-icon" aria-hidden="true">←</span></button>
           <button class="button primary flow-action" type="button" data-step="cards"><span class="button-label">닮은 동네 보기</span><span class="button-icon" aria-hidden="true">↗</span></button>
@@ -167,10 +166,6 @@
     </section>
 
     <section class="screen recommendations" id="cards" aria-labelledby="cards-title" hidden>
-      <div class="recommendation-guide" aria-hidden="true">
-        <p id="recommendation-guide-copy" aria-live="polite"></p>
-        <ul id="recommendation-color-legend" role="list"></ul>
-      </div>
       <div class="page-heading page-inner">
         <h1 class="display-title" id="cards-title" lang="en">My Tone</h1>
         <p class="page-lede">카드를 고르면 <strong>내 색 옆에 그 동네의 색</strong>이 펼쳐져요.</p>
@@ -181,19 +176,30 @@
       </div>
       <div class="district-explorer page-inner">
         <div class="district-board">
-          <aside class="album" aria-labelledby="album-title">
-            <div class="album-pair">
-              <div class="album-art tone-art" data-my-tone aria-hidden="true"></div>
-              <div class="album-match tone-art" id="recommendation-tone" aria-hidden="true"></div>
-              <div class="album-pair-labels">
-                <span>내 색</span><span id="recommendation-tone-name" aria-live="polite"></span>
+          <div class="recommendation-album">
+            <output id="tone-weight-readout" class="tone-weight-readout" hidden><span></span><strong></strong></output>
+            <aside class="album" aria-labelledby="album-title">
+              <div class="album-pair">
+                <div class="album-art tone-art" data-my-tone aria-hidden="true"></div>
+                <div class="album-match tone-art" id="recommendation-tone" aria-hidden="true"></div>
+                <div class="album-pair-labels">
+                  <span>내 색</span><span id="recommendation-tone-name" aria-live="polite"></span>
+                </div>
+                <div class="tone-inspection-controls">
+                  <button type="button" data-tone-source="personal" aria-label="내 색의 비중 보기"></button>
+                  <button type="button" data-tone-source="district" aria-label="동네 색의 비중 보기"></button>
+                </div>
               </div>
-            </div>
-            <div class="album-info">
-              <h2 id="album-title" lang="en">MY PLACE</h2>
-              <p id="mine-summary">월세 예산 65만 원</p>
-            </div>
-          </aside>
+              <div class="album-info">
+                <h2 id="album-title" lang="en">MY PLACE</h2>
+                <p id="mine-summary">월세 예산 65만 원</p>
+              </div>
+            </aside>
+          </div>
+          <div class="recommendation-guide" aria-hidden="true">
+            <p id="recommendation-guide-copy" aria-live="polite"></p>
+            <ul id="recommendation-color-legend" role="list"></ul>
+          </div>
           <div class="ranked-districts">
             <ol class="district-cards" id="districts" aria-label="추천 자치구"></ol>
           </div>
@@ -283,6 +289,13 @@
           <button class="button back directory-return" type="button" data-step="result">← 결과로 돌아가기</button>
         </div>
       </div>
+      <label class="directory-sort page-inner">
+        <span>정렬 기준</span>
+        <select id="directory-sort">
+          <option value="name">가나다순</option>
+          <option value="rent">월세 낮은 순</option>
+        </select>
+      </label>
       <ul class="district-cards directory-cards page-inner" id="all-districts" aria-label="서울 25개 자치구"></ul>
       <div class="directory-compare-dock" hidden>
         <button class="button primary flow-action" type="button" id="compare-open-districts"><span class="button-label">뒤집은 동네 비교</span><span id="open-district-count"></span><span class="button-icon" aria-hidden="true">↗</span></button>
