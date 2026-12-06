@@ -109,6 +109,7 @@ const demoMarker = $("circle", dialDemo);
 let dialDrag = null;
 let budgetIntensity;
 let budgetDemoStart = null;
+let budgetDemoShown = false;
 
 function dialPoint(angle, radius = dialGeometry.radius) {
   const { x, y } = dialGeometry;
@@ -152,7 +153,8 @@ function renderDial() {
 }
 
 function startBudgetDemo(delay) {
-  if (motionPreference.matches) return;
+  if (budgetDemoShown || motionPreference.matches) return;
+  budgetDemoShown = true;
   budgetScreen.dataset.budgetDemo = "waiting";
   budgetDemoStart = performance.now() + delay;
   scheduleSignalFrame();

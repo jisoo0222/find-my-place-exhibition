@@ -450,10 +450,8 @@ img { display: block; }
   overflow: clip;
 }
 .budget-screen .page-heading { z-index: 1; pointer-events: none; }
-body[data-screen="settings"]:has(.budget-screen[data-budget-demo="playing"], .budget-dial[data-dragging]) {
+body[data-screen="settings"]:has(.budget-screen[data-budget-demo="playing"]) {
   --budget-surround-opacity: .22;
-  --budget-spotlight-opacity: 1;
-  --budget-spotlight-visibility: visible;
 }
 body[data-screen="settings"] :is(.studio-header, .budget-screen .page-heading, .budget-actions) {
   opacity: var(--budget-surround-opacity, 1);
@@ -476,9 +474,13 @@ body[data-screen="settings"] :is(.studio-header, .budget-screen .page-heading, .
   text-align: center;
   word-break: keep-all;
   pointer-events: none;
-  opacity: var(--budget-spotlight-opacity, 0);
-  visibility: var(--budget-spotlight-visibility, hidden);
+  opacity: 0;
+  visibility: hidden;
   transition: opacity 240ms ease-out, visibility 240ms;
+}
+.budget-screen[data-budget-demo="playing"] .budget-spotlight {
+  opacity: 1;
+  visibility: visible;
 }
 .budget-layout {
   display: flex;
