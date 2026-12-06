@@ -103,8 +103,12 @@ function budgetStatus(rent) {
 
 const dialGeometry = { width: 619.429, height: 542, x: 309.715, y: 271, radius: 205.2, sweep: Math.PI * .75 };
 const dialActiveArc = $(".dial-progress", dial);
+const dialDemo = $(".dial-demo", dial);
+const demoArc = $("path", dialDemo);
+const demoMarker = $("circle", dialDemo);
 let dialDrag = null;
 let budgetIntensity;
+let budgetDemoStart = null;
 
 function dialPoint(angle, radius = dialGeometry.radius) {
   const { x, y } = dialGeometry;
@@ -147,7 +151,43 @@ function renderDial() {
   dialActiveArc.setAttribute("d", dialArc(-sweep, angle, radius));
 }
 
+function startBudgetDemo(delay) {
+  if (motionPreference.matches) return;
+  budgetDemoStart = performance.now() + delay;
+  scheduleSignalFrame();
+}
+
+function stopBudgetDemo() {
+  budgetDemoStart = null;
+  dialDemo.style.removeProperty("opacity");
+}
+
+function previewBudgetIntensity(now) {
+  if (budgetDemoStart === null || now < budgetDemoStart) return budgetIntensity;
+  const time = now - budgetDemoStart;
+  if (time >= 1080) {
+    stopBudgetDemo();
+    return budgetIntensity;
+  }
+
+  const pulse = (elapsed) => smoothStep(clamp(elapsed / 420, 0, 1))
+    * (1 - smoothStep(clamp((elapsed - 480) / 530, 0, 1)));
+  const change = budgetIntensity < .72 ? .25 : -.25;
+  const movement = pulse(time);
+  const { radius, sweep } = dialGeometry;
+  const current = (budgetIntensity * 2 - 1) * sweep;
+  const tip = current + 2 * sweep * change * movement;
+  const track = radius + 6;
+  const [x, y] = dialPoint(tip, track);
+  demoMarker.setAttribute("cx", x);
+  demoMarker.setAttribute("cy", y);
+  demoArc.setAttribute("d", dialArc(Math.min(current, tip), Math.max(current, tip), track));
+  dialDemo.style.opacity = Math.min(.9, movement * 2);
+  return budgetIntensity + change * pulse(time - 65);
+}
+
 function setBudget(value, syncField = true) {
+  stopBudgetDemo();
   budget = clamp(Math.round(value), minBudget, maxBudget);
   if (syncField) budgetField.value = budget;
   budgetRange.value = budget;
@@ -172,6 +212,8 @@ budgetField.addEventListener("keydown", (event) => {
   setBudget(budget + (event.key === "ArrowUp" ? 1 : -1));
 });
 budgetRange.addEventListener("input", () => setBudget(Number(budgetRange.value)));
+dial.addEventListener("pointerdown", stopBudgetDemo);
+dial.addEventListener("focusin", stopBudgetDemo);
 
 function dialOffset(event) {
   const box = dial.getBoundingClientRect();
@@ -547,7 +589,9 @@ function renderSignalFrame(now) {
     signalPhase = (signalPhase + elapsed / 1000 * tempo) % 1;
   }
   if (rhythmHandoff) renderRhythmHandoff(now, elapsed);
-  else if (screen === "settings") renderBudgetWave(animate ? signalPhase : .17);
+  else if (screen === "settings") {
+    renderBudgetWave(animate ? signalPhase : .17, animate ? previewBudgetIntensity(now) : budgetIntensity);
+  }
   else renderRhythmWave(elapsed, animate);
   if (animate) scheduleSignalFrame();
 }
@@ -563,12 +607,12 @@ function budgetWaveGeometry(width) {
   return { span, count: Math.max(26, Math.round(width * span / 9.6)) };
 }
 
-function budgetWaveHeight(t, height, phase) {
-  const gain = height * .465 * (.09 + .91 * budgetIntensity);
+function budgetWaveHeight(t, height, phase, intensity) {
+  const gain = height * .465 * (.09 + .91 * intensity);
   return sampleWave(t * graphWidth, coverPeaks, "profile", gain) * (1 + .04 * travelingWave(t, phase));
 }
 
-function paintBudgetFallback({ ctx, width, height }, phase) {
+function paintBudgetFallback({ ctx, width, height }, phase, intensity) {
   const center = height * .5;
   const plotLeft = width * .014;
   const { span, count } = budgetWaveGeometry(width);
@@ -577,26 +621,26 @@ function paintBudgetFallback({ ctx, width, height }, phase) {
   for (let i = 0; i < count; i++) {
     const t = (i + .5) / count;
     const x = plotLeft + t * plotWidth;
-    const amplitude = budgetWaveHeight(t, height, phase);
+    const amplitude = budgetWaveHeight(t, height, phase, intensity);
     ctx.moveTo(x, center - amplitude);
     ctx.lineTo(x, center + amplitude);
   }
   ctx.strokeStyle = waveGradient(ctx, plotLeft, plotWidth, budgetWaveStops);
   ctx.lineCap = "round";
-  ctx.lineWidth = 1.5 + budgetIntensity * .2;
+  ctx.lineWidth = 1.5 + intensity * .2;
   ctx.stroke();
 }
 
-function paintBudgetWave(drawing, phase, join = null) {
+function paintBudgetWave(drawing, phase, intensity, join = null) {
   const artwork = introArt ?? openingArt;
   if (!artwork) {
-    paintBudgetFallback(drawing, phase);
+    paintBudgetFallback(drawing, phase, intensity);
     return;
   }
 
   const { ctx, height } = drawing;
   const width = drawing.width * (drawing.width < 420 ? .96 : .91);
-  const fullHeight = height * (.16 + .80 * budgetIntensity);
+  const fullHeight = height * (.16 + .80 * intensity);
   const bands = 128;
   const joinLength = width < 420 ? .34 : .25;
   for (let i = 0; i < bands; i++) {
@@ -628,9 +672,9 @@ function paintBudgetWave(drawing, phase, join = null) {
   }
 }
 
-function renderBudgetWave(phase) {
+function renderBudgetWave(phase, intensity = budgetIntensity) {
   const drawing = waveDrawing(budgetCanvas);
-  if (drawing) paintBudgetWave(drawing, phase);
+  if (drawing) paintBudgetWave(drawing, phase, intensity);
 }
 
 function paintRhythmWave({ ctx, width, height }, elapsed, animate) {
@@ -1187,6 +1231,7 @@ function showScreen(next, focus = true) {
   if (previous === "cover" && next === "settings") {
     signalPhase = (performance.now() / 1000 * coverTempo) % 1;
     signalTime = null;
+    if (focus) startBudgetDemo(760);
   }
   screen = next;
   if (next === "intro") {
@@ -1323,7 +1368,7 @@ function renderBudgetHandoff(now) {
   ctx.rect(seam, 0, Math.max(0, width - seam), height);
   ctx.clip();
   ctx.translate(seam + left, to.top);
-  paintBudgetWave({ ctx, width: to.right - left, height: to.height }, signalPhase, join);
+  paintBudgetWave({ ctx, width: to.right - left, height: to.height }, signalPhase, budgetIntensity, join);
   ctx.restore();
 }
 
@@ -1340,7 +1385,10 @@ function finishBudgetHandoff(reveal = false) {
   stage.before(studioHeader);
   coverFlowWave.hidden = true;
   renderBudgetWave(motionPreference.matches ? .17 : signalPhase);
-  if (reveal) revealScreen(budgetScreen, budgetInterface);
+  if (reveal) {
+    revealScreen(budgetScreen, budgetInterface);
+    startBudgetDemo(320);
+  }
 }
 
 function carryRhythmToEqualizer() {
@@ -1493,12 +1541,16 @@ function finishHandoffs(reveal) {
 }
 
 window.addEventListener("resize", () => finishHandoffs(true));
-motionPreference.addEventListener("change", () => finishHandoffs(true));
+motionPreference.addEventListener("change", () => {
+  stopBudgetDemo();
+  finishHandoffs(true);
+});
 
 function navigate(next, updateUrl = false) {
   if (next === (screenNavigation?.destination ?? screen)) return;
   screenNavigation?.transition.skipTransition();
   screenNavigation = null;
+  stopBudgetDemo();
   finishHandoffs(false);
   screenEntrance?.cancel();
   const root = document.documentElement;
