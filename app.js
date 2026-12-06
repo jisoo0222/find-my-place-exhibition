@@ -33,6 +33,10 @@ const minBudget = Number(budgetRange.min);
 const maxBudget = Number(budgetRange.max);
 const coverCanvas = $("#cover-wave");
 const openingWaves = { cover: coverCanvas, background: $("#background-wave"), intro: $("#intro-wave-canvas") };
+const backgroundScene = $("#background");
+const backgroundTouch = $(".background-wave-touch", backgroundScene);
+let backgroundRipples = [];
+let lastBackgroundTouch = -Infinity;
 const budgetCanvas = $("#budget-wave");
 const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 const weightBox = $("#weights");
@@ -303,21 +307,31 @@ function distributeSliderShares(total, weights) {
   return values;
 }
 
-function updateWeights() {
+function paintWeightValues(values) {
   weightRows.forEach((row, i) => {
-    const value = shares[i];
-    const input = $("input", row);
+    const value = values[i];
     row.style.setProperty("--ratio", value / 100);
     $(".allocation", row).textContent = `${value}%`;
-    input.value = value;
-    input.setAttribute("aria-valuetext", `${value}%`);
+  });
+}
+
+function updateWeights() {
+  paintWeightValues(shares);
+  weightRows.forEach((row, i) => {
+    const input = $("input", row);
+    input.value = shares[i];
+    input.setAttribute("aria-valuetext", `${shares[i]}%`);
   });
   updateMyTone();
   scheduleSignalFrame();
 }
 
+weightBox.addEventListener("pointerdown", stopEqualizerDemo);
+weightBox.addEventListener("focusin", stopEqualizerDemo);
+weightBox.addEventListener("keydown", stopEqualizerDemo);
 weightRows.forEach((row, i) => {
   $("input", row).addEventListener("input", (event) => {
+    stopEqualizerDemo();
     const value = Number(event.target.value);
     if (value === shares[i]) return;
     finishRhythmHandoff();
@@ -512,6 +526,26 @@ function coverBandMotion(position, seconds) {
   };
 }
 
+function touchBackgroundWave(event, strength) {
+  if (motionPreference.matches) {
+    backgroundScene.toggleAttribute("data-wave-ripple");
+    return;
+  }
+  const box = openingWaves.background.getBoundingClientRect();
+  const position = event.type === "click" && !event.detail ? .72 : (event.clientX - box.left) / box.width;
+  backgroundRipples.push({ position: clamp(position, 0, 1), start: performance.now(), strength });
+  backgroundRipples = backgroundRipples.slice(-6);
+  scheduleSignalFrame();
+}
+
+backgroundTouch.addEventListener("click", (event) => touchBackgroundWave(event, 1));
+backgroundTouch.addEventListener("pointermove", (event) => {
+  const now = performance.now();
+  if (motionPreference.matches || now - lastBackgroundTouch < 115) return;
+  lastBackgroundTouch = now;
+  touchBackgroundWave(event, .48);
+});
+
 function renderOpeningWave(canvas, now, animate = !motionPreference.matches, force = false) {
   if (!force && animate && now - lastOpeningPaint < 30) return;
   lastOpeningPaint = now;
@@ -528,6 +562,11 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches, for
   const { width: pixels, height: rows } = canvas;
   const bands = Math.min(pixels, openingWaveBands);
   const onCover = canvas !== openingWaves.intro;
+  const onBackground = canvas === openingWaves.background && animate;
+  if (onBackground) {
+    backgroundRipples = backgroundRipples.filter(({ start }) => now - start < 1020);
+    backgroundScene.toggleAttribute("data-wave-ripple", backgroundRipples.some(({ start }) => now >= start));
+  }
   const artwork = onCover ? openingArt : (introArt ?? openingArt);
   const seconds = now / 1000;
   const phase = animate ? (seconds * .94) % 1 : .17;
@@ -541,6 +580,17 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches, for
     let motion;
     if (onCover && animate) {
       motion = coverBandMotion(position, seconds);
+      if (onBackground) {
+        const ripple = backgroundRipples.reduce((sum, { position: origin, start, strength }) => {
+          const age = (now - start) / 1020;
+          if (age < 0) return sum;
+          const distance = Math.abs(position - origin) - age * .82;
+          const envelope = Math.exp(-105 * distance ** 2) * (1 - age) ** 1.55;
+          return sum + strength * envelope * Math.cos(distance * 28);
+        }, 0);
+        motion.height = clamp(motion.height + .53 * ripple, .42, 1.58);
+        motion.offset += .095 * ripple;
+      }
     } else {
       const angle = 2 * Math.PI * (phase - position * .95);
       const beat = Math.max(0, Math.cos(angle)) ** 3;
@@ -608,7 +658,7 @@ function renderSignalFrame(now) {
   } else if (routeWaves[screen]) {
     const drawing = waveDrawing(routeWaves[screen]);
     if (drawing) paintRhythmWave(drawing, elapsed, animate);
-  } else renderRhythmWave(elapsed, animate);
+  } else renderRhythmWave(elapsed, animate, animate ? previewEqualizer(now) : shares);
   if (animate) scheduleSignalFrame();
 }
 
@@ -703,11 +753,11 @@ function renderBudgetWave(phase, intensity = budgetIntensity) {
   if (drawing) paintBudgetWave(drawing, phase, intensity);
 }
 
-function paintRhythmWave({ ctx, width, height }, elapsed, animate) {
+function paintRhythmWave({ ctx, width, height }, elapsed, animate, weights = shares) {
   const opacity = ctx.globalAlpha;
   const response = animate ? 1 - Math.exp(-elapsed / 64) : 1;
   displayedShares = displayedShares.map((value, i) =>
-    Math.abs(value - shares[i]) < .12 ? shares[i] : value + (shares[i] - value) * response);
+    Math.abs(value - weights[i]) < .12 ? weights[i] : value + (weights[i] - value) * response);
   const amplitudes = displayedShares.map((value) => (value / 100) ** .32);
   const strength = height * (.25 + budgetIntensity * .66);
   const paint = waveGradient(ctx, 0, width, spectrumColorStops(equalizerInks));
@@ -754,9 +804,9 @@ function paintRhythmWave({ ctx, width, height }, elapsed, animate) {
   ctx.restore();
 }
 
-function renderRhythmWave(elapsed, animate) {
+function renderRhythmWave(elapsed, animate, weights = shares) {
   const drawing = waveDrawing(rhythmCanvas);
-  if (drawing) paintRhythmWave(drawing, elapsed, animate);
+  if (drawing) paintRhythmWave(drawing, elapsed, animate, weights);
 }
 const waveSize = new ResizeObserver(scheduleSignalFrame);
 waveSize.observe(budgetCanvas.parentElement);
@@ -865,11 +915,11 @@ const toneOrder = [2, 0, 4, 3, 1];
 const paletteLab = categories.map(({ colors }) => colors.map((color) => perceptualColor(rgbChannels(color))));
 const colorHex = (rgb) => "#" + rgb.map((channel) => Math.round(channel * 255).toString(16).padStart(2, "0")).join("");
 
-function updateMyTone() {
+function toneForWeights(weights) {
   let position = 0;
-  const zones = toneOrder.filter((i) => shares[i] > 0).map((i) => {
+  const zones = toneOrder.filter((i) => weights[i] > 0).map((i) => {
     const start = position;
-    position += shares[i] / 100;
+    position += weights[i] / 100;
     const [light, middle, dark] = paletteLab[i];
     return { start, end: position, light, middle: i === 0 || i === 4 ? dark : middle, dark };
   });
@@ -898,7 +948,11 @@ function updateMyTone() {
     const edgeAlpha = 1 - smoothCardEdge(Math.min(y, 1 - y) * 230, glowBlur);
     return perceptualColor(sample(y).map((channel, j) => channel + (glowRgb[j] - channel) * edgeAlpha));
   }).flat();
-  myTone = { base: `linear-gradient(180deg, ${stops.join(", ")})`, glow, profile };
+  return { base: `linear-gradient(180deg, ${stops.join(", ")})`, glow, profile };
+}
+
+function updateMyTone() {
+  myTone = toneForWeights(shares);
   paintTones("[data-my-tone]", myTone);
 }
 
@@ -1260,6 +1314,9 @@ function showScreen(next, focus = true) {
     if (focus) startBudgetDemo(760);
   }
   screen = next;
+  if (next === "background" && !motionPreference.matches) {
+    backgroundRipples = [{ position: .76, start: performance.now() + 760, strength: .74 }];
+  }
   if (next === "intro") {
     previewStarted = performance.now();
     previewStep = -1;
@@ -1281,6 +1338,7 @@ function showScreen(next, focus = true) {
     }
   });
   scheduleSignalFrame();
+  if (next === "rhythm" && (focus || !["settings", "intro"].includes(previous))) startEqualizerDemo(650);
   if (next === "cards") renderRecommendations();
   if (next === "result") {
     const recommendations = recommendedPlaces();
@@ -1312,6 +1370,9 @@ const coverFlowWave = $("#cover-flow-wave");
 const studioHeader = $(".studio-header");
 const budgetInterface = [studioHeader, ...$$(".page-heading, .budget-dial", budgetScreen)];
 const rhythmScreen = $("#rhythm");
+const equalizerGuide = $("#equalizer-guide");
+let equalizerDemo = null;
+let equalizerDemoShown = false;
 const rhythmInterface = $$(".rhythm-copy, .weights, .rhythm-actions", rhythmScreen);
 const rhythmTraces = $(".rhythm-traces", rhythmScreen);
 const waveTravelDuration = 680;
@@ -1515,6 +1576,50 @@ function finishRhythmHandoff(reveal = false) {
   rhythmTraces.replaceChildren();
   renderRhythmWave(0, !motionPreference.matches);
   if (reveal && stillTraveling) revealScreen(rhythmScreen, rhythmInterface);
+  if (reveal) startEqualizerDemo(210);
+}
+
+function startEqualizerDemo(delay) {
+  if (equalizerDemoShown || motionPreference.matches) return;
+  equalizerDemoShown = true;
+  const index = shares[0] < 70 ? 0 : shares.indexOf(Math.min(...shares));
+  const value = Math.min(100, shares[index] + 34);
+  const target = distributeSliderShares(100 - value, shares.filter((_, i) => i !== index));
+  target.splice(index, 0, value);
+  equalizerGuide.style.setProperty("--equalizer-guide-ink", tint(equalizerInks[index], "#141418", .52));
+  equalizerDemo = { index, target, start: performance.now() + delay, displayed: null };
+  scheduleSignalFrame();
+}
+
+function stopEqualizerDemo() {
+  if (!equalizerDemo) return;
+  weightRows[equalizerDemo.index].removeAttribute("data-demo-channel");
+  equalizerDemo = null;
+  delete rhythmScreen.dataset.equalizerDemo;
+  paintWeightValues(shares);
+  paintTones("#rhythm .tone-art", myTone);
+}
+
+function previewEqualizer(now) {
+  if (!equalizerDemo || now < equalizerDemo.start) return shares;
+  const { index, target, start, displayed } = equalizerDemo;
+  const time = now - start;
+  if (time >= 2950) {
+    stopEqualizerDemo();
+    return shares;
+  }
+  if (!rhythmScreen.hasAttribute("data-equalizer-demo")) {
+    rhythmScreen.dataset.equalizerDemo = "";
+    weightRows[index].setAttribute("data-demo-channel", "");
+  }
+  const reach = smoothStep(clamp(time / 780, 0, 1)) * (1 - smoothStep(clamp((time - 2140) / 740, 0, 1)));
+  const values = distribute(100, shares.map((value, i) => mix(value, target[i], reach)));
+  if (!displayed || values.some((value, i) => value !== displayed[i])) {
+    equalizerDemo.displayed = values;
+    paintWeightValues(values);
+    paintTones("#rhythm .tone-art", toneForWeights(values));
+  }
+  return values;
 }
 
 function carryToneToRecommendations() {
@@ -1623,6 +1728,7 @@ function paintScreenWave(name) {
 window.addEventListener("resize", () => finishHandoffs(true));
 motionPreference.addEventListener("change", () => {
   stopBudgetDemo();
+  stopEqualizerDemo();
   finishHandoffs(true);
 });
 
@@ -1631,6 +1737,9 @@ function navigate(next, updateUrl = false) {
   screenNavigation?.transition.skipTransition();
   screenNavigation = null;
   stopBudgetDemo();
+  stopEqualizerDemo();
+  backgroundRipples = [];
+  backgroundScene.removeAttribute("data-wave-ripple");
   finishHandoffs(false);
   screenEntrance?.cancel();
   screenWaveEntrance?.cancel();

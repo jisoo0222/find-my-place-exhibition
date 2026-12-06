@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#f7f8fb">
   <title>Find My Place</title>
   <meta name="description" content="나와 같은 리듬의 서울을 찾는 인터랙티브 프로젝트, Find My Place의 체험과 디자인 과정.">
-  <link rel="stylesheet" href="styles.css?v=opening-background">
+  <link rel="stylesheet" href="styles.css?v=interactive-rhythm-guide">
   <link rel="stylesheet" href="exhibition.css">
   <link rel="stylesheet" href="assets/exhibition/illustrations.css">
   <script src="district-data.js" defer></script>
-  <script src="app.js?v=opening-background" defer></script>
+  <script src="app.js?v=interactive-rhythm-guide" defer></script>
   <script src="assets/exhibition/illustrations.js" defer></script>
   <script src="exhibition.js" defer></script>
 </head>
@@ -72,6 +72,7 @@
           <button class="button primary flow-action" type="button" data-step="settings"><span class="button-label">월세 예산 맞추기</span><span class="button-icon" aria-hidden="true">↗</span></button>
         </div>
       </div>
+      <button class="background-wave-touch" type="button"><span>파동을 건드려 보세요</span></button>
     </section>
 
     <section class="screen budget-screen" id="settings" aria-labelledby="settings-title" hidden>
@@ -135,11 +136,11 @@
     </section>
 
     <section class="screen rhythm" id="rhythm" aria-labelledby="rhythm-title" hidden>
+      <p class="equalizer-guide" id="equalizer-guide">슬라이더를 올리면 <strong>이 항목의 색</strong>이 지금의 내 색에 더 많이 섞여요.</p>
       <div class="rhythm-layout page-inner">
         <div class="rhythm-copy">
           <div class="page-heading">
             <h1 class="display-title" id="rhythm-title" lang="en">Equalizer</h1>
-            <p class="page-lede"><strong>중요한 항목</strong>을 높이면 그 색이 더 많이 섞여요. 나머지 비중은 함께 낮아져요.</p>
           </div>
           <button class="rhythm-budget" type="button" data-step="settings">
             <span>월세 예산</span><span><strong id="rhythm-budget-value">65</strong>만 원</span><span class="edit-mark">수정 <span aria-hidden="true">↗</span></span>
@@ -150,7 +151,7 @@
           </figure>
         </div>
         <div class="weight-controls">
-          <div class="weights" id="weights" role="group" aria-label="생활 요소 비중"></div>
+          <div class="weights" id="weights" role="group" aria-label="생활 요소 비중" aria-describedby="equalizer-guide"></div>
           <div class="rhythm-wave" aria-hidden="true">
             <canvas id="rhythm-wave"></canvas>
           </div>
