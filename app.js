@@ -69,7 +69,6 @@ function gradient(colors) {
 
 const introPalette = $("#intro-palette");
 let previewStarted = 0;
-let previewStep = -1;
 let previewLevels = categories.map(() => 0);
 let introCarryWidth = 0;
 introPalette.innerHTML = categories.map(({ label, colors }) =>
@@ -465,15 +464,9 @@ function waveDrawing(canvas) {
 }
 
 function advanceRhythmPreview(now, animate) {
-  const complete = categories.length;
   const elapsed = now - previewStarted - 320;
   const interval = 1050;
-  const step = animate ? clamp(Math.floor(elapsed / interval), -1, complete) : complete;
   introPalette.toggleAttribute("data-revealing", animate);
-  if (step !== previewStep) {
-    previewStep = step;
-    paletteItems.forEach((item, i) => item.toggleAttribute("data-active", i === step));
-  }
   paletteItems.forEach((item, i) => {
     const age = elapsed - i * interval;
     previewLevels[i] = animate ? smoothStep(clamp(age / 760, 0, 1)) : 1;
@@ -1024,10 +1017,13 @@ function districtCard({ place, index }, position) {
   const detailsId = `${isRecommendation ? "recommended" : "directory"}-district-${index}`;
   const summary = metricSummaries(place);
   const status = isRecommendation ? budgetStatus(place.rent) : "";
+  const flipAttributes = `aria-label="${title} 카드 뒤집기" aria-expanded="false" aria-controls="${detailsId}"`;
   return `<li class="district-card" data-place="${index}" style="${toneStyle(districtTone(place))}">
-    <button class="card-select" type="button" aria-label="${title} ${isRecommendation ? "비교 대상으로 선택" : "내 리듬과 비교"}"
-      ${isRecommendation ? 'aria-pressed="false"' : ""}></button>
-    <button class="flip-symbol" type="button" aria-label="${title} 카드 뒤집기" aria-expanded="false" aria-controls="${detailsId}">${cardFlipIcon}</button>
+    ${isRecommendation ?
+      `<button class="card-select" type="button" aria-label="${title} 비교 대상으로 선택" aria-pressed="false"></button>
+       <button class="flip-symbol" type="button" ${flipAttributes}>${cardFlipIcon}</button>` :
+      `<button class="card-flip" type="button" ${flipAttributes}></button>
+       <span class="flip-symbol" aria-hidden="true">${cardFlipIcon}</span>`}
     <span class="district-inner">
       <span class="card-front" aria-hidden="true">
         <span class="tone-art">${toneMarkup}</span>
@@ -1054,7 +1050,7 @@ function applyCardState(container, flips) {
     const active = container === list && selectedDistrict === index;
     card.toggleAttribute("data-flipped", flipped);
     card.toggleAttribute("data-selected", active);
-    $(".flip-symbol", card).setAttribute("aria-expanded", String(flipped));
+    $("button.flip-symbol, .card-flip", card).setAttribute("aria-expanded", String(flipped));
     $(".card-back", card).setAttribute("aria-hidden", String(!flipped));
     if (container === list) $(".card-select", card).setAttribute("aria-pressed", String(active));
   });
@@ -1140,14 +1136,10 @@ applyCardState(directoryList, directoryFlips);
 
 [[list, currentFlips], [directoryList, directoryFlips]].forEach(([container, flips]) => {
   container.addEventListener("click", (event) => {
-    const action = event.target.closest(".card-select, .flip-symbol");
+    const action = event.target.closest(".card-select, .card-flip, button.flip-symbol");
     if (!action) return;
     const index = Number(action.closest("[data-place]").dataset.place);
     if (action.classList.contains("card-select")) {
-      if (container === directoryList) {
-        openDistrictResult(index);
-        return;
-      }
       selectedDistrict = index;
       selectedByUser = true;
     } else if (flips.has(index)) {
@@ -1159,19 +1151,12 @@ applyCardState(directoryList, directoryFlips);
   });
 });
 
-function openDistrictResult(index) {
-  selectedDistrict = index;
-  selectedByUser = true;
-  resultScroll = null;
-  navigate("result", true);
-}
-
 $("#compare-open-districts").addEventListener("click", () => {
   if (directoryFlips.size < 2) return;
-  const entries = [...directoryFlips].map((index) => ({ index, place: districts[index], indicators: regionIndicators(districts[index]) }));
-  const heading = entries.map(({ index, place }) => `<th scope="col">
+  const entries = [...directoryFlips].map((index) => ({ place: districts[index], indicators: regionIndicators(districts[index]) }));
+  const heading = entries.map(({ place }) => `<th scope="col">
     <div class="tone-art" aria-hidden="true" style="${toneStyle(districtTone(place))}">${toneMarkup}</div>
-    <button type="button" data-compare-place="${index}" aria-label="${place.name}와 내 리듬 비교">${place.name}</button>
+    ${place.name}
   </th>`).join("");
   const rows = [
     ["월세", ({ place }) => `${money(place.rent)}만 원`],
@@ -1182,11 +1167,6 @@ $("#compare-open-districts").addEventListener("click", () => {
     <tbody>${rows.map(([label, value]) => `<tr><th scope="row">${label}</th>
       ${entries.map((entry) => `<td>${value(entry)}</td>`).join("")}</tr>`).join("")}</tbody>`;
   directoryComparison.showModal();
-});
-
-directoryComparison.addEventListener("click", (event) => {
-  const districtButton = event.target.closest("[data-compare-place]");
-  if (districtButton) openDistrictResult(Number(districtButton.dataset.comparePlace));
 });
 
 function comparisonShares(place) {
@@ -1438,14 +1418,11 @@ function showScreen(next, focus = true) {
   screen = next;
   if (next === "intro") {
     introCarryWidth = 0;
+    introScreen.style.removeProperty("--intro-ink-depth");
     previewStarted = performance.now();
-    previewStep = -1;
     previewLevels.fill(0);
     introPalette.toggleAttribute("data-revealing", Boolean(openingArt) && !motionPreference.matches);
-    paletteItems.forEach((item) => {
-      item.removeAttribute("data-active");
-      item.removeAttribute("data-revealed");
-    });
+    paletteItems.forEach((item) => item.removeAttribute("data-revealed"));
   }
   document.body.dataset.screen = next;
   $$(".screen").forEach((section) => { section.hidden = section.id !== next; });
@@ -1504,8 +1481,8 @@ let equalizerDemo = null;
 let equalizerDemoShown = false;
 const rhythmInterface = $$(".rhythm-copy, .weights, .rhythm-actions", rhythmScreen);
 const rhythmTraces = $(".rhythm-traces", rhythmScreen);
-const waveTravelDuration = 680;
-const tuningDuration = 660;
+const waveTravelDuration = 980;
+const tuningDuration = 890;
 const recommendationsScreen = $("#cards");
 const recommendationsInterface = [studioHeader, ...$$(".page-heading, .ranked-districts, .album-info", recommendationsScreen)];
 const tonePreview = $(".tone-preview .tone-art");
@@ -1617,6 +1594,7 @@ function carryBudgetToIntro() {
   const from = { left: source.left, top: source.top, width: source.width * fill, height: source.height };
   introScreen.dataset.budgetFlight = "";
   showScreen("intro", false);
+  introScreen.style.setProperty("--intro-ink-depth", Math.min(.59, .67 * budgetWaveGain(budgetIntensity)));
   window.scrollTo(0, 0);
   const to = openingWaves.intro.getBoundingClientRect();
   introScreen.inert = true;
@@ -1665,6 +1643,7 @@ function carryRhythmToEqualizer() {
 
   rhythmScreen.dataset.waveInFlight = "travel";
   showScreen("rhythm", false);
+  rhythmScreen.inert = true;
   window.scrollTo(0, 0);
   const to = rhythmArt.getBoundingClientRect();
   const scale = siteScale();
@@ -1694,9 +1673,9 @@ function renderRhythmHandoff(now, elapsed) {
     return;
   }
 
-  const time = Math.max(0, age / waveTravelDuration);
+  const time = clamp((age - 100) / (waveTravelDuration - 100), 0, 1);
   const move = smoothStep(time);
-  const form = smoothStep(clamp((time - .17) / .83, 0, 1));
+  const form = smoothStep(clamp((time - .42) / .58, 0, 1));
   const width = mix(from.width, to.width, move);
   const height = mix(from.height, to.height, move);
   const x = mix(from.left, to.left, move);
@@ -1716,6 +1695,7 @@ function renderRhythmHandoff(now, elapsed) {
 
 function revealRhythmConnections() {
   rhythmCanvas.removeAttribute("style");
+  rhythmScreen.inert = false;
   rhythmScreen.dataset.waveInFlight = "tune";
   const wave = rhythmArt.getBoundingClientRect();
   const layout = rhythmTraces.parentElement.getBoundingClientRect();
@@ -1735,12 +1715,13 @@ function revealRhythmConnections() {
       stroke="${equalizerInks[i]}" pathLength="1" style="--connection-delay:${i * 43}ms"/>`;
   }).join("");
   rhythmTraces.removeAttribute("hidden");
-  revealScreen(rhythmScreen, rhythmInterface);
+  revealScreen(rhythmScreen, []);
 }
 
 function finishRhythmHandoff(reveal = false) {
   if (!rhythmHandoff) return;
   rhythmHandoff = null;
+  rhythmScreen.inert = false;
   const stillTraveling = rhythmScreen.dataset.waveInFlight === "travel";
   rhythmCanvas.removeAttribute("style");
   delete rhythmScreen.dataset.waveInFlight;
@@ -1969,7 +1950,7 @@ function navigate(next, updateUrl = false) {
   }
 
   root.dataset.screenMotion = forward ? "forward" : "back";
-  root.dataset.openingMotion = "";
+  if (screen !== "cover" && next !== "cover") root.dataset.openingMotion = "";
   if (coverSlide) root.dataset.coverSlide = root.dataset.screenMotion;
   const navigation = { destination: next, transition: null };
   screenNavigation = navigation;
