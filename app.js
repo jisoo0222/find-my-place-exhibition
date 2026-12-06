@@ -168,14 +168,17 @@ function stopBudgetDemo() {
 function previewBudgetIntensity(now) {
   if (budgetDemoStart === null || now < budgetDemoStart) return budgetIntensity;
   const time = now - budgetDemoStart;
-  if (time >= 1950) {
+  const returnAt = 2050;
+  const returnDuration = 670;
+  const waveDelay = 80;
+  if (time >= returnAt + returnDuration + waveDelay) {
     stopBudgetDemo();
     return budgetIntensity;
   }
 
   if (budgetScreen.dataset.budgetDemo === "waiting") budgetScreen.dataset.budgetDemo = "playing";
   const pulse = (elapsed) => smoothStep(clamp(elapsed / 640, 0, 1))
-    * (1 - smoothStep(clamp((elapsed - 1200) / 670, 0, 1)));
+    * (1 - smoothStep(clamp((elapsed - returnAt) / returnDuration, 0, 1)));
   const change = budgetIntensity <= .65 ? .33 : -.33;
   const movement = pulse(time);
   const { radius, sweep } = dialGeometry;
@@ -187,7 +190,7 @@ function previewBudgetIntensity(now) {
   demoMarker.setAttribute("cy", y);
   demoArc.setAttribute("d", dialArc(Math.min(current, tip), Math.max(current, tip), track));
   dialDemo.style.opacity = Math.min(.9, movement * 2);
-  return budgetIntensity + change * pulse(time - 80);
+  return budgetIntensity + change * pulse(time - waveDelay);
 }
 
 function setBudget(value, syncField = true) {
