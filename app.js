@@ -774,15 +774,21 @@ function renderBudgetWave(phase, intensity = budgetIntensity) {
 function paintRhythmWave({ ctx, width, height }, elapsed, animate, weights = shares, handoff) {
   const opacity = ctx.globalAlpha;
   const form = handoff?.form ?? 1;
-  const response = animate ? 1 - Math.exp(-elapsed / 64) : 1;
-  displayedShares = displayedShares.map((value, i) =>
-    Math.abs(value - weights[i]) < .12 ? weights[i] : value + (weights[i] - value) * response);
-  const amplitudes = displayedShares.map((value) => (value / 100) ** .32);
-  const strength = height * (.25 + budgetIntensity * .66);
+  displayedShares = displayedShares.map((value, i) => {
+    const target = weights[i];
+    if (!animate || Math.abs(value - target) < .12) return target;
+    const responseTime = target > value ? 38 : 82;
+    return mix(value, target, 1 - Math.exp(-elapsed / responseTime));
+  });
+  const amplitudes = displayedShares.map((value) => {
+    const share = value / 100;
+    return share ** .8 * (.68 + .32 * share);
+  });
+  const strength = height * (.83 + budgetIntensity * .15);
   const paint = waveGradient(ctx, 0, width, spectrumColorStops(equalizerInks));
   const count = Math.max(42, Math.round(width / 5.8));
   const base = width / count * .31;
-  const mid = width / count * .1364;
+  const mid = width / count * .18;
   ctx.beginPath();
   for (let j = 0; j < count; j++) {
     const t = (j + .5) / count;
@@ -810,8 +816,8 @@ function paintRhythmWave({ ctx, width, height }, elapsed, animate, weights = sha
 
   ctx.save();
   const verticalFade = ctx.createLinearGradient(0, 0, 0, height);
-  verticalFade.addColorStop(0, `rgba(0, 0, 0, ${mix(1, .2, form)})`);
-  verticalFade.addColorStop(.6, `rgba(0, 0, 0, ${mix(1, .6667, form)})`);
+  verticalFade.addColorStop(0, `rgba(0, 0, 0, ${mix(1, .58, form)})`);
+  verticalFade.addColorStop(.6, `rgba(0, 0, 0, ${mix(1, .78, form)})`);
   verticalFade.addColorStop(1, "#000");
   ctx.globalCompositeOperation = "destination-in";
   ctx.globalAlpha = 1;
