@@ -34,9 +34,9 @@ const maxBudget = Number(budgetRange.max);
 const coverCanvas = $("#cover-wave");
 const openingWaves = { cover: coverCanvas, background: $("#background-wave"), intro: $("#intro-wave-canvas") };
 const backgroundScene = $("#background");
-const backgroundTouch = $(".background-wave-touch", backgroundScene);
-let backgroundRipples = [];
-let lastBackgroundTouch = -Infinity;
+const coverTouch = $(".cover-wave-touch");
+let coverRipples = [];
+let lastCoverTouch = -Infinity;
 const budgetCanvas = $("#budget-wave");
 const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 const weightBox = $("#weights");
@@ -74,6 +74,27 @@ introPalette.innerHTML = categories.map(({ label, colors }) =>
     <span class="palette-label"><i aria-hidden="true"></i>${label}</span>
   </li>`).join("");
 const paletteItems = $$("li", introPalette);
+
+const backgroundDemo = $(".background-demo", backgroundScene);
+const backgroundOptions = $$("[data-example]", backgroundDemo);
+const backgroundMessages = {
+  budget: "한 달 예산을 맞추면 파동의 크기가 달라져요.",
+  rhythm: "나에게 중요한 생활 기준을 높이면 그 색이 더 많이 섞여요.",
+  compare: "내 리듬과 닮은 동네를 찾아 생활환경과 월세를 비교해요.",
+};
+$(".background-demo-bars", backgroundDemo).innerHTML = Array.from({ length: 65 }, (_, i) => {
+  const position = (i + .5) * categories.length / 65;
+  const category = categories[Math.floor(position)];
+  const amplitude = .05 + .9 * interpolate(category.profile, position % 1);
+  const echo = .42 + .4 * interpolate(category.area, 1 - position % 1);
+  return `<i style="--amplitude:${amplitude};--echo:${echo};--category-color:${category.colors[1]}"></i>`;
+}).join("");
+backgroundOptions.forEach((button) => button.addEventListener("click", () => {
+  const { example } = button.dataset;
+  backgroundDemo.dataset.example = example;
+  $("#background-example-note").textContent = backgroundMessages[example];
+  backgroundOptions.forEach((option) => option.setAttribute("aria-pressed", String(option === button)));
+}));
 
 // Rounding the largest remainders keeps the displayed percentages exactly at 100.
 function distribute(total, weights) {
@@ -526,24 +547,24 @@ function coverBandMotion(position, seconds) {
   };
 }
 
-function touchBackgroundWave(event, strength) {
+function touchCoverWave(event, strength) {
   if (motionPreference.matches) {
-    backgroundScene.toggleAttribute("data-wave-ripple");
+    coverScreen.toggleAttribute("data-wave-ripple");
     return;
   }
-  const box = openingWaves.background.getBoundingClientRect();
+  const box = coverCanvas.getBoundingClientRect();
   const position = event.type === "click" && !event.detail ? .72 : (event.clientX - box.left) / box.width;
-  backgroundRipples.push({ position: clamp(position, 0, 1), start: performance.now(), strength });
-  backgroundRipples = backgroundRipples.slice(-6);
+  coverRipples.push({ position: clamp(position, 0, 1), start: performance.now(), strength });
+  coverRipples = coverRipples.slice(-6);
   scheduleSignalFrame();
 }
 
-backgroundTouch.addEventListener("click", (event) => touchBackgroundWave(event, 1));
-backgroundTouch.addEventListener("pointermove", (event) => {
+coverTouch.addEventListener("click", (event) => touchCoverWave(event, 1));
+coverTouch.addEventListener("pointermove", (event) => {
   const now = performance.now();
-  if (motionPreference.matches || now - lastBackgroundTouch < 115) return;
-  lastBackgroundTouch = now;
-  touchBackgroundWave(event, .48);
+  if (motionPreference.matches || now - lastCoverTouch < 115) return;
+  lastCoverTouch = now;
+  touchCoverWave(event, .48);
 });
 
 function renderOpeningWave(canvas, now, animate = !motionPreference.matches, force = false) {
@@ -562,10 +583,10 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches, for
   const { width: pixels, height: rows } = canvas;
   const bands = Math.min(pixels, openingWaveBands);
   const onCover = canvas !== openingWaves.intro;
-  const onBackground = canvas === openingWaves.background && animate;
-  if (onBackground) {
-    backgroundRipples = backgroundRipples.filter(({ start }) => now - start < 1020);
-    backgroundScene.toggleAttribute("data-wave-ripple", backgroundRipples.some(({ start }) => now >= start));
+  const interactive = canvas === coverCanvas && animate;
+  if (interactive) {
+    coverRipples = coverRipples.filter(({ start }) => now - start < 1020);
+    coverScreen.toggleAttribute("data-wave-ripple", coverRipples.length > 0);
   }
   const artwork = onCover ? openingArt : (introArt ?? openingArt);
   const seconds = now / 1000;
@@ -580,8 +601,8 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches, for
     let motion;
     if (onCover && animate) {
       motion = coverBandMotion(position, seconds);
-      if (onBackground) {
-        const ripple = backgroundRipples.reduce((sum, { position: origin, start, strength }) => {
+      if (interactive && coverRipples.length) {
+        const ripple = coverRipples.reduce((sum, { position: origin, start, strength }) => {
           const age = (now - start) / 1020;
           if (age < 0) return sum;
           const distance = Math.abs(position - origin) - age * .82;
@@ -1314,9 +1335,6 @@ function showScreen(next, focus = true) {
     if (focus) startBudgetDemo(760);
   }
   screen = next;
-  if (next === "background" && !motionPreference.matches) {
-    backgroundRipples = [{ position: .76, start: performance.now() + 760, strength: .74 }];
-  }
   if (next === "intro") {
     previewStarted = performance.now();
     previewStep = -1;
@@ -1738,8 +1756,8 @@ function navigate(next, updateUrl = false) {
   screenNavigation = null;
   stopBudgetDemo();
   stopEqualizerDemo();
-  backgroundRipples = [];
-  backgroundScene.removeAttribute("data-wave-ripple");
+  coverRipples = [];
+  coverScreen.removeAttribute("data-wave-ripple");
   finishHandoffs(false);
   screenEntrance?.cancel();
   screenWaveEntrance?.cancel();
