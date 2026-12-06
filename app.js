@@ -771,8 +771,9 @@ function renderBudgetWave(phase, intensity = budgetIntensity) {
   if (drawing) paintBudgetWave(drawing, phase, intensity);
 }
 
-function paintRhythmWave({ ctx, width, height }, elapsed, animate, weights = shares) {
+function paintRhythmWave({ ctx, width, height }, elapsed, animate, weights = shares, handoff) {
   const opacity = ctx.globalAlpha;
+  const form = handoff?.form ?? 1;
   const response = animate ? 1 - Math.exp(-elapsed / 64) : 1;
   displayedShares = displayedShares.map((value, i) =>
     Math.abs(value - weights[i]) < .12 ? weights[i] : value + (weights[i] - value) * response);
@@ -788,13 +789,16 @@ function paintRhythmWave({ ctx, width, height }, elapsed, animate, weights = sha
     const envelope = sampleWave(t * graphWidth, amplitudes, "profile", strength);
     const swell = animate ? 1 + .085 * travelingWave(t, signalPhase) : 1;
     const bar = Math.min(height * .98, envelope * swell);
-    if (bar < .35) continue;
+    const outline = handoff?.outline?.[Math.floor(t * openingWaveBands)];
+    const top = outline ? mix(clamp(outline.center - outline.span / 2, 0, 1) * height, height - bar, form) : height - bar;
+    const bottom = outline ? mix(clamp(outline.center + outline.span / 2, 0, 1) * height, height, form) : height;
+    if (bottom - top < .35) continue;
     const x = width * t;
-    const top = height - bar;
-    const waist = mix(top, height, .47);
+    const waist = mix(top, bottom, .47);
+    const foot = base * mix(.13, 1, form);
     ctx.moveTo(x, top);
-    ctx.quadraticCurveTo(x + mid, waist, x + base, height);
-    ctx.lineTo(x - base, height);
+    ctx.quadraticCurveTo(x + mid, waist, x + foot, bottom);
+    ctx.lineTo(x - foot, bottom);
     ctx.quadraticCurveTo(x - mid, waist, x, top);
     ctx.closePath();
   }
@@ -806,8 +810,8 @@ function paintRhythmWave({ ctx, width, height }, elapsed, animate, weights = sha
 
   ctx.save();
   const verticalFade = ctx.createLinearGradient(0, 0, 0, height);
-  verticalFade.addColorStop(0, "rgba(0, 0, 0, .2)");
-  verticalFade.addColorStop(.6, "rgba(0, 0, 0, .6667)");
+  verticalFade.addColorStop(0, `rgba(0, 0, 0, ${mix(1, .2, form)})`);
+  verticalFade.addColorStop(.6, `rgba(0, 0, 0, ${mix(1, .6667, form)})`);
   verticalFade.addColorStop(1, "#000");
   ctx.globalCompositeOperation = "destination-in";
   ctx.globalAlpha = 1;
@@ -817,14 +821,14 @@ function paintRhythmWave({ ctx, width, height }, elapsed, animate, weights = sha
 
   ctx.save();
   ctx.fillStyle = paint;
-  ctx.globalAlpha = .62 * opacity;
+  ctx.globalAlpha = .62 * opacity * form;
   ctx.fillRect(0, height - 1, width, 1);
   ctx.restore();
 }
 
-function renderRhythmWave(elapsed, animate, weights = shares) {
+function renderRhythmWave(elapsed, animate, weights = shares, handoff) {
   const drawing = waveDrawing(rhythmCanvas);
-  if (drawing) paintRhythmWave(drawing, elapsed, animate, weights);
+  if (drawing) paintRhythmWave(drawing, elapsed, animate, weights, handoff);
 }
 const waveSize = new ResizeObserver(scheduleSignalFrame);
 waveSize.observe(budgetCanvas.parentElement);
@@ -1083,8 +1087,6 @@ function applyCardState(container, flips) {
   if (container === directoryList) {
     directoryCompareDock.hidden = directoryFlips.size < 2;
     $("#open-district-count").textContent = directoryFlips.size;
-    $(".directory-compare-tones", directoryCompareDock).innerHTML = [...directoryFlips].slice(0, 3).map((index) =>
-      `<span class="tone-art" style="${toneStyle(districtTone(districts[index]))}">${toneMarkup}</span>`).join("");
   }
 }
 
@@ -1257,20 +1259,24 @@ renderDirectory();
 $("#compare-open-districts").addEventListener("click", () => {
   if (directoryFlips.size < 2) return;
   const entries = [...directoryFlips].map((index) => ({ place: districts[index], indicators: regionIndicators(districts[index]) }));
-  const heading = entries.map(({ place }) => `<th scope="col">
+  const heading = entries.map(({ place }) => `<th scope="col"><figure class="comparison-color-card">
     <div class="tone-art" aria-hidden="true" style="${toneStyle(districtTone(place))}">${toneMarkup}</div>
-    <span class="comparison-district-name">${place.name}</span>
+    <figcaption class="comparison-district-name">${place.name}</figcaption></figure>
   </th>`).join("");
-  const rows = [
+  const housing = [
     ["월세", ({ place }) => `${money(place.rent)}만 원`],
     ["중위보증금", ({ place }) => `${money(place.deposit)}만 원`],
-    ...categories.map(({ label, colors }, i) => [label, ({ indicators }) => `${indicators[i].rank}위`, colors[1]]),
   ];
-  $("#directory-comparison-count").innerHTML = numberText(`선택한 동네 ${entries.length}곳`);
-  $("#open-district-table").innerHTML = `<thead><tr><th scope="col">비교 항목</th>${heading}</tr></thead>
-    <tbody>${rows.map(([label, value, color]) => `<tr${color ? "" : ' class="comparison-housing"'}><th scope="row">
-      ${color ? `<i class="comparison-metric-dot" style="--metric-color:${color}" aria-hidden="true"></i>` : ""}${label}</th>
+  const metrics = categories.map(({ label, colors }, i) => [label, ({ indicators }) => `${indicators[i].rank}위`, colors[1]]);
+  const group = (label, rows) => `<tbody><tr class="comparison-group-heading">
+    <th scope="rowgroup" colspan="${entries.length + 1}"><span>${label}</span></th></tr>
+    ${rows.map(([name, value, color]) => `<tr><th scope="row">
+      ${color ? `<i class="comparison-metric-dot" style="--metric-color:${color}" aria-hidden="true"></i>` : ""}${name}</th>
       ${entries.map((entry) => `<td>${numberText(value(entry))}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  directoryComparison.style.setProperty("--district-count", entries.length);
+  $("#directory-comparison-count").innerHTML = numberText(`선택한 동네 ${entries.length}곳`);
+  $("#open-district-table").innerHTML = `<thead><tr><th scope="col">동네 색</th>${heading}</tr></thead>
+    ${group("주거비", housing)}${group("생활 지표", metrics)}`;
   directoryComparison.showModal();
   $(".district-table-frame", directoryComparison).scrollTo(0, 0);
 });
@@ -1631,8 +1637,8 @@ const rhythmInterface = [studioHeader, ...$$(".rhythm-copy, .weights, .rhythm-ac
 const equalizerGuide = $("#equalizer-guide");
 let equalizerDemo = null;
 let equalizerDemoShown = false;
-const waveTravelDuration = 1120;
-const waveSettleDuration = 220;
+const waveTravelDuration = 900;
+const waveSettleDuration = 370;
 const recommendationsScreen = $("#cards");
 const recommendationsInterface = [studioHeader, ...$$(".page-heading, .ranked-districts, .album-info", recommendationsScreen)];
 const tonePreview = $(".tone-preview .tone-art");
@@ -1793,6 +1799,12 @@ function carryRhythmToEqualizer() {
     return;
   }
   if (!fromIntro) renderBudgetWave(signalPhase);
+  const sample = document.createElement("canvas");
+  sample.width = openingWaveBands;
+  sample.height = 96;
+  const sampleContext = sample.getContext("2d");
+  sampleContext?.drawImage(sourceCanvas, 0, 0, sample.width, sample.height);
+  const outline = sampleContext ? measureWaveOutline(sampleContext, sample.width, sample.height) : openingOutline;
 
   rhythmScreen.dataset.waveInFlight = "travel";
   showScreen("rhythm", false);
@@ -1804,7 +1816,7 @@ function carryRhythmToEqualizer() {
   sizeWaveCanvas(coverFlowWave, width, height, Math.min(2, Math.sqrt(3_200_000 / (width * height))));
   const start = performance.now();
   rhythmHandoff = {
-    from, to, start, layerWidth: width, layerHeight: height, scrollY: window.scrollY, sourceCanvas,
+    from, to, start, layerWidth: width, layerHeight: height, scrollY: window.scrollY, sourceCanvas, outline,
   };
   renderRhythmHandoff(start, 0);
   scheduleSignalFrame();
@@ -1812,16 +1824,17 @@ function carryRhythmToEqualizer() {
 
 function renderRhythmHandoff(now, elapsed) {
   const handoff = rhythmHandoff;
-  const { from, to, start, layerWidth, layerHeight, scrollY, sourceCanvas } = handoff;
+  const { from, to, start, layerWidth, layerHeight, scrollY, sourceCanvas, outline } = handoff;
   const age = now - start;
-  if (age >= waveTravelDuration) {
+  if (age >= waveTravelDuration + waveSettleDuration) {
     finishRhythmHandoff(true);
     return;
   }
 
-  const travel = waveTravelDuration - waveSettleDuration;
-  const move = smoothStep(clamp(age / travel, 0, 1));
-  const form = smoothStep(clamp((age - travel) / waveSettleDuration, 0, 1));
+  const move = smoothStep(clamp(age / waveTravelDuration, 0, 1));
+  const settle = clamp((age - waveTravelDuration) / waveSettleDuration, 0, 1);
+  const form = smoothStep(settle);
+  const blend = smoothStep(clamp(settle * 2, 0, 1));
   const width = mix(from.width, to.width, move);
   const height = mix(from.height, to.height, move);
   const x = mix(from.left, to.left, move);
@@ -1830,11 +1843,11 @@ function renderRhythmHandoff(now, elapsed) {
   if (!drawing) return;
   const { ctx } = drawing;
   ctx.save();
-  ctx.globalAlpha = 1 - form;
+  ctx.globalAlpha = 1 - blend;
   ctx.drawImage(sourceCanvas, x, y, width, height);
-  if (form > 0) {
-    renderRhythmWave(elapsed, true);
-    ctx.globalAlpha = form;
+  if (blend > 0) {
+    renderRhythmWave(elapsed, true, shares, { outline, form });
+    ctx.globalAlpha = blend;
     ctx.drawImage(rhythmCanvas, x, y, width, height);
   }
   ctx.restore();
