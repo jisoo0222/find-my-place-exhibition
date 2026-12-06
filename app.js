@@ -153,26 +153,30 @@ function renderDial() {
 
 function startBudgetDemo(delay) {
   if (motionPreference.matches) return;
+  budgetScreen.dataset.budgetDemo = "waiting";
   budgetDemoStart = performance.now() + delay;
   scheduleSignalFrame();
 }
 
 function stopBudgetDemo() {
+  if (budgetDemoStart === null) return;
   budgetDemoStart = null;
   dialDemo.style.removeProperty("opacity");
+  delete budgetScreen.dataset.budgetDemo;
 }
 
 function previewBudgetIntensity(now) {
   if (budgetDemoStart === null || now < budgetDemoStart) return budgetIntensity;
   const time = now - budgetDemoStart;
-  if (time >= 1080) {
+  if (time >= 1950) {
     stopBudgetDemo();
     return budgetIntensity;
   }
 
-  const pulse = (elapsed) => smoothStep(clamp(elapsed / 420, 0, 1))
-    * (1 - smoothStep(clamp((elapsed - 480) / 530, 0, 1)));
-  const change = budgetIntensity < .72 ? .25 : -.25;
+  if (budgetScreen.dataset.budgetDemo === "waiting") budgetScreen.dataset.budgetDemo = "playing";
+  const pulse = (elapsed) => smoothStep(clamp(elapsed / 640, 0, 1))
+    * (1 - smoothStep(clamp((elapsed - 1200) / 670, 0, 1)));
+  const change = budgetIntensity <= .65 ? .33 : -.33;
   const movement = pulse(time);
   const { radius, sweep } = dialGeometry;
   const current = (budgetIntensity * 2 - 1) * sweep;
@@ -183,7 +187,7 @@ function previewBudgetIntensity(now) {
   demoMarker.setAttribute("cy", y);
   demoArc.setAttribute("d", dialArc(Math.min(current, tip), Math.max(current, tip), track));
   dialDemo.style.opacity = Math.min(.9, movement * 2);
-  return budgetIntensity + change * pulse(time - 65);
+  return budgetIntensity + change * pulse(time - 80);
 }
 
 function setBudget(value, syncField = true) {
@@ -585,7 +589,7 @@ function renderSignalFrame(now) {
   const elapsed = signalTime === null ? 16 : Math.min(now - signalTime, 48);
   signalTime = animate ? now : null;
   if (animate) {
-    const tempo = .26 + budgetIntensity * .22;
+    const tempo = screen === "settings" ? .43 + budgetIntensity * .11 : .26 + budgetIntensity * .22;
     signalPhase = (signalPhase + elapsed / 1000 * tempo) % 1;
   }
   if (rhythmHandoff) renderRhythmHandoff(now, elapsed);
@@ -607,9 +611,15 @@ function budgetWaveGeometry(width) {
   return { span, count: Math.max(26, Math.round(width * span / 9.6)) };
 }
 
-function budgetWaveHeight(t, height, phase, intensity) {
-  const gain = height * .465 * (.09 + .91 * intensity);
-  return sampleWave(t * graphWidth, coverPeaks, "profile", gain) * (1 + .04 * travelingWave(t, phase));
+function budgetWaveGain(intensity) {
+  return .11 + .85 * intensity ** .8;
+}
+
+function budgetWaveBeat(position, phase) {
+  const angle = (phase - position * 1.28) * 2 * Math.PI;
+  const beat = Math.max(0, Math.cos(angle)) ** 4;
+  const echo = Math.max(0, Math.cos(angle - Math.PI * .85)) ** 4;
+  return 1 + .12 * Math.sin(angle) + .17 * (beat - .1875) + .07 * (echo - .1875);
 }
 
 function paintBudgetFallback({ ctx, width, height }, phase, intensity) {
@@ -617,11 +627,14 @@ function paintBudgetFallback({ ctx, width, height }, phase, intensity) {
   const plotLeft = width * .014;
   const { span, count } = budgetWaveGeometry(width);
   const plotWidth = width * span;
+  const gain = height * .49 * budgetWaveGain(intensity);
+  const animated = !motionPreference.matches;
   ctx.beginPath();
   for (let i = 0; i < count; i++) {
     const t = (i + .5) / count;
     const x = plotLeft + t * plotWidth;
-    const amplitude = budgetWaveHeight(t, height, phase, intensity);
+    const heightAtBand = sampleWave(t * graphWidth, coverPeaks, "profile", gain);
+    const amplitude = Math.min(height * .495, heightAtBand * (animated ? budgetWaveBeat(t, phase) : 1));
     ctx.moveTo(x, center - amplitude);
     ctx.lineTo(x, center + amplitude);
   }
@@ -640,14 +653,15 @@ function paintBudgetWave(drawing, phase, intensity, join = null) {
 
   const { ctx, height } = drawing;
   const width = drawing.width * (drawing.width < 420 ? .96 : .91);
-  const fullHeight = height * (.16 + .80 * intensity);
+  const fullHeight = height * budgetWaveGain(intensity);
+  const animated = !motionPreference.matches;
   const bands = 128;
   const joinLength = width < 420 ? .34 : .25;
   for (let i = 0; i < bands; i++) {
     const position = (i + .5) / bands;
     const connection = join ? join.weight * (1 - smoothStep(clamp((position - .02) / joinLength, 0, 1))) : 0;
     const outline = connection ? outlineAt(position) : null;
-    let amplitude = fullHeight * (1 + .075 * travelingWave(position, phase));
+    let amplitude = Math.min(height * .99, fullHeight * (animated ? budgetWaveBeat(position, phase) : 1));
     let center = height / 2;
     if (outline) {
       amplitude = mix(amplitude, join.height / outline.span, connection);
@@ -1279,7 +1293,7 @@ const stage = coverScreen.parentElement;
 const budgetScreen = $("#settings");
 const coverFlowWave = $("#cover-flow-wave");
 const studioHeader = $(".studio-header");
-const budgetInterface = [studioHeader, ...$$(".page-heading, .budget-dial, .budget-actions", budgetScreen)];
+const budgetInterface = [studioHeader, ...$$(".page-heading, .budget-dial", budgetScreen)];
 const rhythmScreen = $("#rhythm");
 const rhythmInterface = $$(".rhythm-copy, .weights, .rhythm-actions", rhythmScreen);
 const rhythmTraces = $(".rhythm-traces", rhythmScreen);
