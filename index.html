@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#f7f8fb">
   <title>Find My Place</title>
   <meta name="description" content="나와 같은 리듬의 서울을 찾는 인터랙티브 프로젝트, Find My Place의 체험과 디자인 과정.">
-  <link rel="stylesheet" href="styles.css?v=opening-studio">
+  <link rel="stylesheet" href="styles.css?v=compare-story">
   <link rel="stylesheet" href="exhibition.css">
   <link rel="stylesheet" href="assets/exhibition/illustrations.css">
   <script src="district-data.js" defer></script>
-  <script src="app.js?v=opening-studio" defer></script>
+  <script src="app.js?v=compare-story" defer></script>
   <script src="assets/exhibition/illustrations.js" defer></script>
   <script src="exhibition.js" defer></script>
 </head>
@@ -46,7 +46,7 @@
           <img src="assets/figma/cover-thumbnail-wave-bottom.svg" width="1920" height="608" alt="" fetchpriority="high">
         </div>
       </div>
-      <button class="cover-wave-touch" type="button"><span>파동을 건드려 보세요</span></button>
+      <button class="cover-wave-touch" type="button" aria-label="표지 파동에 잔물결 보내기"></button>
       <div class="cover-frame">
         <div class="cover-content">
           <h1 id="cover-title" lang="en">Find My Place</h1>
@@ -65,22 +65,9 @@
         </div>
       </div>
       <div class="background-content page-inner">
-        <div class="background-story">
-          <h1 id="background-title">어떤 동네가<br>내 일상과 맞을까요?</h1>
-          <p>월세, 교통, 생활환경 정보가 흩어져 있으면 나에게 맞는 동네를 한눈에 비교하기 어려워요.</p>
-          <p><strong lang="en">Find My Place</strong>에서는 내 예산과 생활 기준으로 서울 25개 자치구를 비교해요.</p>
-        </div>
-        <div class="background-demo" data-example="budget">
-          <div class="background-demo-visual" aria-hidden="true">
-            <div class="background-demo-bars"></div>
-          </div>
-          <div class="background-demo-options" role="group" aria-label="동네 찾는 과정 미리보기">
-            <button type="button" data-example="budget" aria-pressed="true" aria-controls="background-example-note">월세 예산</button>
-            <button type="button" data-example="rhythm" aria-pressed="false" aria-controls="background-example-note">생활 기준</button>
-            <button type="button" data-example="compare" aria-pressed="false" aria-controls="background-example-note">동네 비교</button>
-          </div>
-          <p id="background-example-note" aria-live="polite">한 달 예산을 맞추면 파동의 크기가 달라져요.</p>
-        </div>
+        <h1 id="background-title">어떤 동네가<br>내 일상과 맞을까요?</h1>
+        <p>서울에서 살 곳을 고를 때는 월세도, 교통도, 생활환경도 중요해요. 정보가 흩어져 있어 내 기준으로 동네를 비교하기는 쉽지 않죠.</p>
+        <p>월세 예산과 다섯 가지 생활 기준을 조율해 보세요. <strong lang="en">Find My Place</strong>가 서울의 25개 자치구 중 내 일상에 가까운 곳을 찾아줘요.</p>
         <div class="background-actions">
           <button class="button back" type="button" data-step="cover" aria-label="표지로"><span class="button-icon" aria-hidden="true">←</span></button>
           <button class="button primary flow-action" type="button" data-step="settings"><span class="button-label">월세 예산 맞추기</span><span class="button-icon" aria-hidden="true">↗</span></button>
@@ -181,7 +168,7 @@
       <div class="route-wave" aria-hidden="true"><canvas></canvas></div>
       <div class="page-heading page-inner">
         <h1 class="display-title" id="cards-title" lang="en">My Tone</h1>
-        <p class="page-lede"><strong>내 색과 닮은 동네</strong>부터 모았어요. 카드 왼쪽 위 버튼을 눌러 월세와 생활 지표를 확인해보세요.</p>
+        <p class="page-lede">카드를 고르면 <strong>내 색 옆에 그 동네의 색</strong>이 펼쳐져요.</p>
         <div class="page-actions">
           <button class="button back" type="button" data-step="rhythm" aria-label="생활 기준으로"><span class="button-icon" aria-hidden="true">←</span></button>
           <button class="button primary flow-action" type="button" data-step="result"><span class="button-label" id="compare-label">동네 비교</span><span class="button-icon" aria-hidden="true">↗</span></button>
@@ -190,14 +177,19 @@
       <div class="district-explorer page-inner">
         <div class="district-board">
           <aside class="album" aria-labelledby="album-title">
-            <div class="album-art tone-art" data-my-tone aria-hidden="true"></div>
+            <div class="album-pair">
+              <div class="album-art tone-art" data-my-tone aria-hidden="true"></div>
+              <div class="album-match tone-art" id="recommendation-tone" aria-hidden="true"></div>
+              <div class="album-pair-labels">
+                <span>내 색</span><span id="recommendation-tone-name" aria-live="polite"></span>
+              </div>
+            </div>
             <div class="album-info">
               <h2 id="album-title" lang="en">MY PLACE</h2>
               <p id="mine-summary">월세 예산 65만 원</p>
             </div>
           </aside>
           <div class="ranked-districts">
-            <h2>그라데이션이 비슷한 순서</h2>
             <ol class="district-cards" id="districts" aria-label="추천 자치구"></ol>
           </div>
         </div>

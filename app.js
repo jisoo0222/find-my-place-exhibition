@@ -33,8 +33,8 @@ const minBudget = Number(budgetRange.min);
 const maxBudget = Number(budgetRange.max);
 const coverCanvas = $("#cover-wave");
 const openingWaves = { cover: coverCanvas, background: $("#background-wave"), intro: $("#intro-wave-canvas") };
-const backgroundScene = $("#background");
 const coverTouch = $(".cover-wave-touch");
+const coverRippleDuration = 760;
 let coverRipples = [];
 let lastCoverTouch = -Infinity;
 const budgetCanvas = $("#budget-wave");
@@ -69,32 +69,12 @@ const introPalette = $("#intro-palette");
 let previewStarted = 0;
 let previewStep = -1;
 let previewLevels = categories.map(() => 0);
+let introCarryWidth = 0;
 introPalette.innerHTML = categories.map(({ label, colors }) =>
   `<li style="--gradient:${gradient(colors)}">
     <span class="palette-label"><i aria-hidden="true"></i>${label}</span>
   </li>`).join("");
 const paletteItems = $$("li", introPalette);
-
-const backgroundDemo = $(".background-demo", backgroundScene);
-const backgroundOptions = $$("[data-example]", backgroundDemo);
-const backgroundMessages = {
-  budget: "한 달 예산을 맞추면 파동의 크기가 달라져요.",
-  rhythm: "나에게 중요한 생활 기준을 높이면 그 색이 더 많이 섞여요.",
-  compare: "내 리듬과 닮은 동네를 찾아 생활환경과 월세를 비교해요.",
-};
-$(".background-demo-bars", backgroundDemo).innerHTML = Array.from({ length: 65 }, (_, i) => {
-  const position = (i + .5) * categories.length / 65;
-  const category = categories[Math.floor(position)];
-  const amplitude = .05 + .9 * interpolate(category.profile, position % 1);
-  const echo = .42 + .4 * interpolate(category.area, 1 - position % 1);
-  return `<i style="--amplitude:${amplitude};--echo:${echo};--category-color:${category.colors[1]}"></i>`;
-}).join("");
-backgroundOptions.forEach((button) => button.addEventListener("click", () => {
-  const { example } = button.dataset;
-  backgroundDemo.dataset.example = example;
-  $("#background-example-note").textContent = backgroundMessages[example];
-  backgroundOptions.forEach((option) => option.setAttribute("aria-pressed", String(option === button)));
-}));
 
 // Rounding the largest remainders keeps the displayed percentages exactly at 100.
 function distribute(total, weights) {
@@ -444,9 +424,10 @@ const signalVisibility = new IntersectionObserver((entries) => {
 Object.values({ ...openingWaves, ...routeWaves }).forEach((canvas) => signalVisibility.observe(canvas));
 
 function shouldRenderSignal() {
-  return !document.hidden && (screen === "settings" || screen === "rhythm" ||
+  return !document.hidden && (introHandoff || screen === "settings" || screen === "rhythm" ||
     visibleSignalCanvases.has(routeWaves[screen]) ||
-    (openingArt && visibleSignalCanvases.has(openingWaves[screen]) && (screen === "intro" || !motionPreference.matches)));
+    ((openingArt || (screen === "intro" && introCarryWidth)) &&
+      visibleSignalCanvases.has(openingWaves[screen]) && (screen === "intro" || !motionPreference.matches)));
 }
 
 function scheduleSignalFrame() {
@@ -555,16 +536,16 @@ function touchCoverWave(event, strength) {
   const box = coverCanvas.getBoundingClientRect();
   const position = event.type === "click" && !event.detail ? .72 : (event.clientX - box.left) / box.width;
   coverRipples.push({ position: clamp(position, 0, 1), start: performance.now(), strength });
-  coverRipples = coverRipples.slice(-6);
+  coverRipples = coverRipples.slice(-3);
   scheduleSignalFrame();
 }
 
-coverTouch.addEventListener("click", (event) => touchCoverWave(event, 1));
+coverTouch.addEventListener("click", (event) => touchCoverWave(event, .7));
 coverTouch.addEventListener("pointermove", (event) => {
   const now = performance.now();
-  if (motionPreference.matches || now - lastCoverTouch < 115) return;
+  if (motionPreference.matches || now - lastCoverTouch < 165) return;
   lastCoverTouch = now;
-  touchCoverWave(event, .48);
+  touchCoverWave(event, .25);
 });
 
 function renderOpeningWave(canvas, now, animate = !motionPreference.matches, force = false) {
@@ -582,10 +563,24 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches, for
 
   const { width: pixels, height: rows } = canvas;
   const bands = Math.min(pixels, openingWaveBands);
+  if (canvas === openingWaves.intro && introCarryWidth) {
+    advanceRhythmPreview(now, animate);
+    ctx.clearRect(0, 0, pixels, rows);
+    const settle = animate ? smoothStep(clamp((now - previewStarted) / 850, 0, 1)) : 0;
+    for (let i = 0; i < bands; i++) {
+      const position = i / bands;
+      const height = rows * (1 + settle * .10 * travelingWave(position, now / 1800));
+      ctx.drawImage(budgetCanvas, introCarryWidth * position, 0, introCarryWidth / bands, budgetCanvas.height,
+        pixels * position, (rows - height) / 2, pixels / bands, height);
+    }
+    paintPreviewColors(ctx, pixels, rows);
+    canvas.parentElement.toggleAttribute("data-beat", true);
+    return;
+  }
   const onCover = canvas !== openingWaves.intro;
   const interactive = canvas === coverCanvas && animate;
   if (interactive) {
-    coverRipples = coverRipples.filter(({ start }) => now - start < 1020);
+    coverRipples = coverRipples.filter(({ start }) => now - start < coverRippleDuration);
     coverScreen.toggleAttribute("data-wave-ripple", coverRipples.length > 0);
   }
   const artwork = onCover ? openingArt : (introArt ?? openingArt);
@@ -603,14 +598,15 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches, for
       motion = coverBandMotion(position, seconds);
       if (interactive && coverRipples.length) {
         const ripple = coverRipples.reduce((sum, { position: origin, start, strength }) => {
-          const age = (now - start) / 1020;
+          const age = (now - start) / coverRippleDuration;
           if (age < 0) return sum;
-          const distance = Math.abs(position - origin) - age * .82;
-          const envelope = Math.exp(-105 * distance ** 2) * (1 - age) ** 1.55;
+          const distance = Math.abs(position - origin) - age * .34;
+          const envelope = Math.exp(-210 * distance ** 2) * (1 - age) ** 1.8;
           return sum + strength * envelope * Math.cos(distance * 28);
         }, 0);
-        motion.height = clamp(motion.height + .53 * ripple, .42, 1.58);
-        motion.offset += .095 * ripple;
+        const response = clamp(ripple, -.85, .85);
+        motion.height += .11 * response;
+        motion.offset += .025 * response;
       }
     } else {
       const angle = 2 * Math.PI * (phase - position * .95);
@@ -657,6 +653,11 @@ function renderSignalFrame(now) {
   }
   if (budgetHandoff) {
     renderBudgetHandoff(now);
+    scheduleSignalFrame();
+    return;
+  }
+  if (introHandoff) {
+    renderIntroHandoff(now);
     scheduleSignalFrame();
     return;
   }
@@ -1060,7 +1061,29 @@ function applyCardState(container, flips) {
   });
   if (container === list && selectedDistrict != null) {
     $("#compare-label").textContent = `${districts[selectedDistrict].name} 비교`;
+    const place = districts[selectedDistrict];
+    const label = $("#recommendation-tone-name");
+    if (label.textContent !== place.name) {
+      label.textContent = place.name;
+      paintTones("#recommendation-tone", districtTone(place));
+      if (!list.closest(".recommendations").hasAttribute("data-tone-in-flight")) revealRecommendationMatch();
+    }
   }
+}
+
+let matchReveal = [];
+function revealRecommendationMatch(delay = 0) {
+  matchReveal.forEach((animation) => animation?.cancel());
+  if (motionPreference.matches) return;
+  matchReveal = [
+    $("#recommendation-tone").animate?.([
+      { clipPath: "inset(0 0 0 100%)" },
+      { clipPath: "inset(0 0 0 50%)" },
+    ], { duration: 520, delay, easing: "cubic-bezier(.22, .61, .36, 1)", fill: "backwards" }),
+    $("#recommendation-tone-name").animate?.([
+      { opacity: 0 }, { opacity: 1 },
+    ], { duration: 230, delay: delay + 150, easing: "ease-out", fill: "backwards" }),
+  ];
 }
 
 function renderRecommendations() {
@@ -1336,6 +1359,7 @@ function showScreen(next, focus = true) {
   }
   screen = next;
   if (next === "intro") {
+    introCarryWidth = 0;
     previewStarted = performance.now();
     previewStep = -1;
     previewLevels.fill(0);
@@ -1379,12 +1403,14 @@ let screenNavigation = null;
 let screenEntrance;
 let screenWaveEntrance;
 let budgetHandoff = null;
+let introHandoff = null;
 let rhythmHandoff = null;
 let toneHandoff = null;
 const coverScreen = $("#cover");
 const stage = coverScreen.parentElement;
 const budgetScreen = $("#settings");
 const coverFlowWave = $("#cover-flow-wave");
+const introScreen = $("#intro");
 const studioHeader = $(".studio-header");
 const budgetInterface = [studioHeader, ...$$(".page-heading, .budget-dial", budgetScreen)];
 const rhythmScreen = $("#rhythm");
@@ -1497,6 +1523,49 @@ function finishBudgetHandoff(reveal = false) {
     revealScreen(budgetScreen, budgetInterface);
     startBudgetDemo(320);
   }
+}
+
+function carryBudgetToIntro() {
+  renderBudgetWave(signalPhase);
+  const source = budgetCanvas.getBoundingClientRect();
+  const fill = source.width < 420 ? .96 : .91;
+  const from = { left: source.left, top: source.top, width: source.width * fill, height: source.height };
+  introScreen.dataset.budgetFlight = "";
+  showScreen("intro", false);
+  window.scrollTo(0, 0);
+  const to = openingWaves.intro.getBoundingClientRect();
+  introScreen.inert = true;
+  introCarryWidth = budgetCanvas.width * fill;
+  coverFlowWave.hidden = false;
+  const { width, height } = coverFlowWave.getBoundingClientRect();
+  sizeWaveCanvas(coverFlowWave, width, height, Math.min(2, Math.sqrt(3_200_000 / (width * height))));
+  introHandoff = { from, to, width, height, start: performance.now() };
+  renderIntroHandoff(introHandoff.start);
+}
+
+function renderIntroHandoff(now) {
+  const { from, to, width, height, start } = introHandoff;
+  const progress = clamp((now - start) / 820, 0, 1);
+  if (progress === 1) {
+    finishIntroHandoff(true);
+    return;
+  }
+  const drawing = clearWave(coverFlowWave, width, height);
+  const travel = smoothStep(progress);
+  if (drawing) drawing.ctx.drawImage(budgetCanvas, 0, 0, introCarryWidth, budgetCanvas.height,
+    mix(from.left, to.left, travel), mix(from.top, to.top, travel),
+    mix(from.width, to.width, travel), mix(from.height, to.height, travel));
+}
+
+function finishIntroHandoff(reveal = false) {
+  if (!introHandoff) return;
+  introHandoff = null;
+  coverFlowWave.hidden = true;
+  introScreen.inert = false;
+  delete introScreen.dataset.budgetFlight;
+  previewStarted = performance.now();
+  renderOpeningWave(openingWaves.intro, previewStarted, !motionPreference.matches, true);
+  if (reveal) revealScreen(introScreen, []);
 }
 
 function carryRhythmToEqualizer() {
@@ -1642,7 +1711,6 @@ function previewEqualizer(now) {
 
 function carryToneToRecommendations() {
   const from = tonePreview.getBoundingClientRect();
-  const fromWave = rhythmArt.getBoundingClientRect();
   if (!from.width || !from.height) {
     showScreen("cards");
     return;
@@ -1681,17 +1749,7 @@ function carryToneToRecommendations() {
     { transform: "rotateY(360deg)", offset: .86 },
     { transform: "rotateY(360deg)", offset: 1 },
   ], { duration, fill: "both" });
-  const destinationWave = routeWaves.cards.parentElement;
-  const waveBox = destinationWave.getBoundingClientRect();
-  const ribbonHeight = Math.min(132, height * .23);
-  const ribbon = { left: 0, top: center.top - ribbonHeight * .7, width, height: ribbonHeight };
-  const wave = destinationWave.animate([
-    { transform: moveWaveBetween(fromWave, waveBox), opacity: .72, offset: 0, easing: "ease-in-out" },
-    { transform: moveWaveBetween(ribbon, waveBox), opacity: .62, offset: .23 },
-    { transform: moveWaveBetween(ribbon, waveBox), opacity: .62, offset: .73, easing: "ease-in-out" },
-    { transform: "none", offset: 1 },
-  ], { duration, fill: "both" });
-  toneHandoff = { flight, flip, wave };
+  toneHandoff = { flight, flip };
   const finish = () => {
     if (toneHandoff?.flight === flight) finishToneHandoff(true);
   };
@@ -1700,15 +1758,17 @@ function carryToneToRecommendations() {
 
 function finishToneHandoff(reveal) {
   if (!toneHandoff) return;
-  const { flight, flip, wave } = toneHandoff;
+  const { flight, flip } = toneHandoff;
   toneHandoff = null;
   flight.cancel();
   flip.cancel();
-  wave.cancel();
   toneFlight.hidden = true;
   toneFlightFront.replaceChildren();
   delete recommendationsScreen.dataset.toneInFlight;
-  if (reveal) revealScreen(recommendationsScreen, recommendationsInterface);
+  if (reveal) {
+    revealScreen(recommendationsScreen, recommendationsInterface);
+    revealRecommendationMatch(350);
+  }
 }
 
 function revealScreen(section, parts) {
@@ -1724,6 +1784,7 @@ function revealScreen(section, parts) {
 
 function finishHandoffs(reveal) {
   finishBudgetHandoff(reveal);
+  finishIntroHandoff(reveal);
   finishRhythmHandoff(reveal);
   finishToneHandoff(reveal);
 }
@@ -1775,6 +1836,10 @@ function navigate(next, updateUrl = false) {
   if (["cover", "background"].includes(screen) && next === "settings" &&
       !motionPreference.matches && sourceWave.parentElement.hasAttribute("data-beat")) {
     carryOpeningToBudget(sourceWave);
+    return;
+  }
+  if (screen === "settings" && next === "intro" && !motionPreference.matches) {
+    carryBudgetToIntro();
     return;
   }
 
