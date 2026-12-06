@@ -69,13 +69,17 @@ function gradient(colors) {
 }
 
 const introPalette = $("#intro-palette");
+// Horizontal peaks measured from the shared opening wave artwork.
+const introPeaks = [.1276, .3047, .5026, .6953, .8776];
 let previewStarted = 0;
 let previewLevels = categories.map(() => 0);
 let introCarryWidth = 0;
-introPalette.innerHTML = categories.map(({ label, colors }) =>
-  `<li style="--gradient:${gradient(colors)}">
+introPalette.innerHTML = categories.map(({ label, colors }, i) => {
+  const offset = (introPeaks[i] * categories.length - i - .5) * 100;
+  return `<li style="--gradient:${gradient(colors)};--palette-shift:${offset}%">
     <span class="palette-label"><i aria-hidden="true"></i>${label}</span>
-  </li>`).join("");
+  </li>`;
+}).join("");
 const paletteItems = $$("li", introPalette);
 
 // Rounding the largest remainders keeps the displayed percentages exactly at 100.
@@ -626,7 +630,7 @@ function paintPreviewColors(ctx, width, height) {
   ctx.globalCompositeOperation = "source-atop";
   previewLevels.forEach((level, i) => {
     if (level < .01) return;
-    const center = (i + .5) * span;
+    const center = introPeaks[i] * width;
     const radius = span * (.27 + .43 * level);
     const tint = ctx.createLinearGradient(center - radius, 0, center + radius, 0);
     tint.addColorStop(0, "transparent");
@@ -1626,10 +1630,12 @@ const introScreen = $("#intro");
 const studioHeader = $(".studio-header");
 const budgetInterface = [studioHeader, ...$$(".page-heading, .budget-dial", budgetScreen)];
 const rhythmScreen = $("#rhythm");
+const rhythmInterface = [studioHeader, $(".rhythm-layout", rhythmScreen)];
 const equalizerGuide = $("#equalizer-guide");
 let equalizerDemo = null;
 let equalizerDemoShown = false;
 const waveTravelDuration = 980;
+const waveSettleDuration = 220;
 const recommendationsScreen = $("#cards");
 const recommendationsInterface = [studioHeader, ...$$(".page-heading, .ranked-districts, .album-info", recommendationsScreen)];
 const tonePreview = $(".tone-preview .tone-art");
@@ -1815,9 +1821,9 @@ function renderRhythmHandoff(now, elapsed) {
     return;
   }
 
-  const time = clamp((age - 100) / (waveTravelDuration - 100), 0, 1);
-  const move = smoothStep(time);
-  const form = smoothStep(clamp((time - .42) / .58, 0, 1));
+  const travel = waveTravelDuration - waveSettleDuration;
+  const move = smoothStep(clamp(age / travel, 0, 1));
+  const form = smoothStep(clamp((age - travel) / waveSettleDuration, 0, 1));
   const width = mix(from.width, to.width, move);
   const height = mix(from.height, to.height, move);
   const x = mix(from.left, to.left, move);
@@ -1828,10 +1834,12 @@ function renderRhythmHandoff(now, elapsed) {
   if (!drawing) return;
   const { ctx } = drawing;
   ctx.save();
-  ctx.globalAlpha = form;
-  paintRhythmWave(drawing, elapsed, true);
   ctx.globalAlpha = 1 - form;
   ctx.drawImage(sourceCanvas, 0, 0, width, height);
+  if (form > 0) {
+    ctx.globalAlpha = form;
+    paintRhythmWave(drawing, elapsed, true);
+  }
   ctx.restore();
 }
 
@@ -1843,8 +1851,8 @@ function finishRhythmHandoff(reveal = false) {
   delete rhythmScreen.dataset.waveInFlight;
   renderRhythmWave(0, !motionPreference.matches);
   if (reveal) {
-    revealScreen(rhythmScreen, []);
-    startEqualizerDemo(210);
+    revealScreen(rhythmScreen, rhythmInterface);
+    startEqualizerDemo(1100);
   }
 }
 
