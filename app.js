@@ -11,28 +11,28 @@ const numberText = (value) => value.split(/(\d[\d,]*(?:\.\d+)?)/).map((part, i) 
 
 // The data file uses its original indicator order. Display it in the order of the Figma controls.
 const categories = [
-  { label: "교통·이동", examples: "역·정류소", sourceIndex: 3, profile: [0, .14, .33, .57, .82, 1, .95, .72, .45, .23, .09, 0],
+  { label: "교통·이동", sourceIndex: 3, profile: [0, .14, .33, .57, .82, 1, .95, .72, .45, .23, .09, 0],
     area: [0, .14, .28, .37, .68, .98, .93, .62, .33, .18, .08, 0] },
-  { label: "소비·상권", examples: "카페·상점", sourceIndex: 1, profile: [0, .15, .31, .57, .84, .98, .99, .77, .52, .28, .11, 0],
+  { label: "소비·상권", sourceIndex: 1, profile: [0, .15, .31, .57, .84, .98, .99, .77, .52, .28, .11, 0],
     area: [0, .13, .26, .39, .65, .98, .91, .65, .47, .32, .16, 0] },
-  { label: "의료·안전", examples: "병원·약국", sourceIndex: 2, profile: [0, .13, .31, .51, .80, .98, .92, .66, .51, .34, .11, 0],
+  { label: "의료·안전", sourceIndex: 2, profile: [0, .13, .31, .51, .80, .98, .92, .66, .51, .34, .11, 0],
     area: [0, .17, .37, .66, .91, 1, .78, .53, .57, .48, .22, 0] },
-  { label: "여가·문화", examples: "공원·문화 공간", sourceIndex: 0, profile: [0, .12, .27, .57, .79, .87, .93, .96, .71, .49, .22, 0],
+  { label: "여가·문화", sourceIndex: 0, profile: [0, .12, .27, .57, .79, .87, .93, .96, .71, .49, .22, 0],
     area: [0, .21, .42, .81, .98, .87, .78, .90, .95, .63, .25, 0] },
-  { label: "생활·편의", examples: "주민센터·주차장", sourceIndex: 4, profile: [0, .16, .31, .50, .65, .82, .96, .92, .69, .46, .15, 0],
+  { label: "생활·편의", sourceIndex: 4, profile: [0, .16, .31, .50, .65, .82, .96, .92, .69, .46, .15, 0],
     area: [0, .12, .34, .51, .67, .82, .94, 1, .89, .55, .22, 0] },
 ].map((category) => ({ ...category, colors: placePalettes[category.sourceIndex] }));
 
 const defaults = [30, 25, 20, 15, 10];
 const defaultBudget = 65;
-const screenNames = ["cover", "settings", "intro", "rhythm", "cards", "result", "directory"];
+const screenNames = ["cover", "background", "settings", "intro", "rhythm", "cards", "result", "directory"];
 const budgetField = $("#budget");
 const budgetRange = $("#budget-range");
 const dial = $("#budget-dial");
 const minBudget = Number(budgetRange.min);
 const maxBudget = Number(budgetRange.max);
 const coverCanvas = $("#cover-wave");
-const openingWaves = { cover: coverCanvas, intro: $("#intro-wave-canvas") };
+const openingWaves = { cover: coverCanvas, background: $("#background-wave"), intro: $("#intro-wave-canvas") };
 const budgetCanvas = $("#budget-wave");
 const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 const weightBox = $("#weights");
@@ -43,6 +43,8 @@ const switcher = $(".spectrum-switch");
 const frequencyGraph = $("#frequency-graph");
 const rhythmCanvas = $("#rhythm-wave");
 const rhythmArt = rhythmCanvas.parentElement;
+const routeWaves = Object.fromEntries(["cards", "result", "directory"].map((name) => [name, $(`#${name} .route-wave canvas`)]));
+const screenWaves = { ...openingWaves, ...routeWaves, settings: budgetCanvas, rhythm: rhythmCanvas };
 const currentFlips = new Set();
 const directoryFlips = new Set();
 let screen = null;
@@ -63,10 +65,9 @@ const introPalette = $("#intro-palette");
 let previewStarted = 0;
 let previewStep = -1;
 let previewLevels = categories.map(() => 0);
-introPalette.innerHTML = categories.map(({ label, examples, colors }, i) =>
-  `<li style="--gradient:${gradient(colors)};--palette-delay:${260 + i * 95}ms">
+introPalette.innerHTML = categories.map(({ label, colors }) =>
+  `<li style="--gradient:${gradient(colors)}">
     <span class="palette-label"><i aria-hidden="true"></i>${label}</span>
-    <span class="palette-examples">${examples}</span>
   </li>`).join("");
 const paletteItems = $$("li", introPalette);
 
@@ -367,7 +368,7 @@ let openingArt;
 let introArt;
 let openingOutline;
 let lastOpeningPaint = -Infinity;
-const visibleOpeningWaves = new Set();
+const visibleSignalCanvases = new Set();
 const coverImages = $$("img", coverCanvas.parentElement);
 
 Promise.all(coverImages.map((image) => image.decode())).then(() => {
@@ -398,18 +399,19 @@ Promise.all(coverImages.map((image) => image.decode())).then(() => {
   // Keep the image-based cover if the browser cannot prepare the animation.
 });
 
-const openingWaveVisibility = new IntersectionObserver((entries) => {
+const signalVisibility = new IntersectionObserver((entries) => {
   entries.forEach(({ target, isIntersecting }) => {
-    if (isIntersecting) visibleOpeningWaves.add(target);
-    else visibleOpeningWaves.delete(target);
+    if (isIntersecting) visibleSignalCanvases.add(target);
+    else visibleSignalCanvases.delete(target);
   });
   scheduleSignalFrame();
 });
-Object.values(openingWaves).forEach((canvas) => openingWaveVisibility.observe(canvas));
+Object.values({ ...openingWaves, ...routeWaves }).forEach((canvas) => signalVisibility.observe(canvas));
 
 function shouldRenderSignal() {
   return !document.hidden && (screen === "settings" || screen === "rhythm" ||
-    (openingArt && visibleOpeningWaves.has(openingWaves[screen]) && (screen === "intro" || !motionPreference.matches)));
+    visibleSignalCanvases.has(routeWaves[screen]) ||
+    (openingArt && visibleSignalCanvases.has(openingWaves[screen]) && (screen === "intro" || !motionPreference.matches)));
 }
 
 function scheduleSignalFrame() {
@@ -447,15 +449,18 @@ function waveDrawing(canvas) {
 
 function advanceRhythmPreview(now, animate) {
   const complete = categories.length;
-  const elapsed = Math.max(0, now - previewStarted - 320);
-  const step = animate ? Math.min(complete, Math.floor(elapsed / 1250)) : complete;
+  const elapsed = now - previewStarted - 320;
+  const interval = 1050;
+  const step = animate ? clamp(Math.floor(elapsed / interval), -1, complete) : complete;
+  introPalette.toggleAttribute("data-revealing", animate);
   if (step !== previewStep) {
     previewStep = step;
     paletteItems.forEach((item, i) => item.toggleAttribute("data-active", i === step));
   }
-  previewLevels = previewLevels.map((level, i) => {
-    const target = step === complete || i === step ? 1 : i < step ? .40 : 0;
-    return mix(level, target, animate ? .22 : 1);
+  paletteItems.forEach((item, i) => {
+    const age = elapsed - i * interval;
+    previewLevels[i] = animate ? smoothStep(clamp(age / 760, 0, 1)) : 1;
+    item.toggleAttribute("data-revealed", !animate || age >= 290);
   });
 }
 
@@ -507,8 +512,8 @@ function coverBandMotion(position, seconds) {
   };
 }
 
-function renderOpeningWave(canvas, now, animate = !motionPreference.matches) {
-  if (animate && now - lastOpeningPaint < 30) return;
+function renderOpeningWave(canvas, now, animate = !motionPreference.matches, force = false) {
+  if (!force && animate && now - lastOpeningPaint < 30) return;
   lastOpeningPaint = now;
 
   const zoom = siteScale();
@@ -522,7 +527,7 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches) {
 
   const { width: pixels, height: rows } = canvas;
   const bands = Math.min(pixels, openingWaveBands);
-  const onCover = canvas === coverCanvas;
+  const onCover = canvas !== openingWaves.intro;
   const artwork = onCover ? openingArt : (introArt ?? openingArt);
   const seconds = now / 1000;
   const phase = animate ? (seconds * .94) % 1 : .17;
@@ -560,7 +565,7 @@ function paintPreviewColors(ctx, width, height) {
   previewLevels.forEach((level, i) => {
     if (level < .01) return;
     const center = (i + .5) * span;
-    const radius = span * .65;
+    const radius = span * (.27 + .43 * level);
     const tint = ctx.createLinearGradient(center - radius, 0, center + radius, 0);
     tint.addColorStop(0, "transparent");
     tint.addColorStop(.36, categories[i].colors[1]);
@@ -600,8 +605,10 @@ function renderSignalFrame(now) {
   if (rhythmHandoff) renderRhythmHandoff(now, elapsed);
   else if (screen === "settings") {
     renderBudgetWave(animate ? signalPhase : .17, animate ? previewBudgetIntensity(now) : budgetIntensity);
-  }
-  else renderRhythmWave(elapsed, animate);
+  } else if (routeWaves[screen]) {
+    const drawing = waveDrawing(routeWaves[screen]);
+    if (drawing) paintRhythmWave(drawing, elapsed, animate);
+  } else renderRhythmWave(elapsed, animate);
   if (animate) scheduleSignalFrame();
 }
 
@@ -1247,7 +1254,7 @@ function showScreen(next, focus = true) {
   const previous = screen;
   $("#status").hidden = true;
   if (previous === "result" && next === "directory") resultScroll = window.scrollY;
-  if (previous === "cover" && next === "settings") {
+  if (["cover", "background"].includes(previous) && next === "settings") {
     signalPhase = (performance.now() / 1000 * coverTempo) % 1;
     signalTime = null;
     if (focus) startBudgetDemo(760);
@@ -1257,11 +1264,15 @@ function showScreen(next, focus = true) {
     previewStarted = performance.now();
     previewStep = -1;
     previewLevels.fill(0);
-    paletteItems.forEach((item) => item.removeAttribute("data-active"));
+    introPalette.toggleAttribute("data-revealing", Boolean(openingArt) && !motionPreference.matches);
+    paletteItems.forEach((item) => {
+      item.removeAttribute("data-active");
+      item.removeAttribute("data-revealed");
+    });
   }
   document.body.dataset.screen = next;
   $$(".screen").forEach((section) => { section.hidden = section.id !== next; });
-  studioHeader.hidden = next === "cover" || next === "intro";
+  studioHeader.hidden = ["cover", "background", "intro"].includes(next);
   $$(".studio-steps button").forEach((button) => {
     if (button.dataset.step === next || (next === "directory" && button.dataset.step === "result")) {
       button.setAttribute("aria-current", "step");
@@ -1290,6 +1301,7 @@ function showScreen(next, focus = true) {
 
 let screenNavigation = null;
 let screenEntrance;
+let screenWaveEntrance;
 let budgetHandoff = null;
 let rhythmHandoff = null;
 let toneHandoff = null;
@@ -1305,26 +1317,31 @@ const rhythmTraces = $(".rhythm-traces", rhythmScreen);
 const waveTravelDuration = 680;
 const tuningDuration = 660;
 const recommendationsScreen = $("#cards");
-const recommendationsInterface = $$(".page-heading, .ranked-districts, .album-info", recommendationsScreen);
+const recommendationsInterface = [studioHeader, ...$$(".page-heading, .ranked-districts, .album-info", recommendationsScreen)];
 const tonePreview = $(".tone-preview .tone-art");
 const toneAlbum = $(".album-art");
+const toneFlight = $("#tone-flight");
+const toneFlightCard = $(".tone-flight-card", toneFlight);
+const toneFlightFront = $(".tone-flight-front", toneFlight);
+const toneFlightSummary = $("dl", toneFlight);
 const smoothStep = (progress) => progress * progress * (3 - 2 * progress);
 
-function carryCoverToBudget() {
+function carryOpeningToBudget(sourceCanvas) {
   window.scrollTo(0, 0);
-  const from = coverCanvas.getBoundingClientRect();
+  const from = sourceCanvas.getBoundingClientRect();
   if (!from.width || !from.height) {
     showScreen("settings");
     return;
   }
 
+  const outgoing = sourceCanvas.closest(".screen");
   budgetScreen.dataset.coverArrival = "";
   showScreen("settings", false);
   budgetScreen.prepend(studioHeader);
   budgetScreen.inert = true;
-  coverScreen.dataset.outgoing = "";
-  coverScreen.inert = true;
-  coverScreen.hidden = false;
+  outgoing.dataset.outgoing = "";
+  outgoing.inert = true;
+  outgoing.hidden = false;
   coverFlowWave.hidden = false;
 
   const to = budgetCanvas.parentElement.getBoundingClientRect();
@@ -1333,12 +1350,12 @@ function carryCoverToBudget() {
   const maxResolution = Math.min(2, Math.sqrt(3_200_000 / (width * height)));
   sizeWaveCanvas(coverFlowWave, width, height, maxResolution);
   const start = performance.now();
-  budgetHandoff = { from, to, width, height, start, sheetWidth };
+  budgetHandoff = { from, to, width, height, start, sheetWidth, outgoing, sourceCanvas };
   renderBudgetHandoff(start);
 }
 
 function renderBudgetHandoff(now) {
-  const { from, to, width, height, start, sheetWidth } = budgetHandoff;
+  const { from, to, width, height, start, sheetWidth, outgoing, sourceCanvas } = budgetHandoff;
   const progress = clamp((now - start) / 760, 0, 1);
   signalPhase = (now / 1000 * coverTempo) % 1;
   if (progress === 1) {
@@ -1348,7 +1365,7 @@ function renderBudgetHandoff(now) {
   }
 
   const move = smoothStep(progress);
-  coverScreen.style.transform = `translateX(${-100 * move}%)`;
+  outgoing.style.transform = `translateX(${-100 * move}%)`;
   const incoming = `translateX(${100 * (1 - move)}%)`;
   budgetScreen.style.transform = incoming;
   const drawing = clearWave(coverFlowWave, width, height);
@@ -1356,23 +1373,15 @@ function renderBudgetHandoff(now) {
   const { ctx } = drawing;
   const seam = sheetWidth * (1 - move);
 
-  // Both halves of the signal move with their panels and meet at the same edge.
-  if (seam > 0) {
-    renderOpeningWave(coverCanvas, now);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, seam, height);
-    ctx.clip();
-    ctx.drawImage(coverCanvas, from.left + seam - sheetWidth, from.top, from.width, from.height);
-    ctx.restore();
-  }
+  // The outgoing wave stays behind the opening copy while the incoming half meets it.
+  if (seam > 0) renderOpeningWave(sourceCanvas, now);
 
   const landing = smoothStep(clamp((progress - .84) / .16, 0, 1));
   const left = to.left * landing;
   const coverCenter = from.top + from.height / 2;
   const edge = clamp((sheetWidth - from.left) / from.width, 0, 1);
   const outline = outlineAt(edge);
-  const coverBands = Math.min(coverCanvas.width, openingWaveBands);
+  const coverBands = Math.min(sourceCanvas.width, openingWaveBands);
   const bandPosition = (Math.min(Math.floor(edge * coverBands), coverBands - 1) + .5) / coverBands;
   const motion = coverBandMotion(bandPosition, lastOpeningPaint / 1000);
   const rest = from.height / 1.3;
@@ -1393,11 +1402,12 @@ function renderBudgetHandoff(now) {
 
 function finishBudgetHandoff(reveal = false) {
   if (!budgetHandoff) return;
+  const { outgoing } = budgetHandoff;
   budgetHandoff = null;
-  coverScreen.hidden = true;
-  coverScreen.inert = false;
-  coverScreen.style.removeProperty("transform");
-  delete coverScreen.dataset.outgoing;
+  outgoing.hidden = true;
+  outgoing.inert = false;
+  outgoing.style.removeProperty("transform");
+  delete outgoing.dataset.outgoing;
   delete budgetScreen.dataset.coverArrival;
   budgetScreen.inert = false;
   budgetScreen.style.removeProperty("transform");
@@ -1509,35 +1519,71 @@ function finishRhythmHandoff(reveal = false) {
 
 function carryToneToRecommendations() {
   const from = tonePreview.getBoundingClientRect();
+  const fromWave = rhythmArt.getBoundingClientRect();
   if (!from.width || !from.height) {
     showScreen("cards");
     return;
   }
-  const radius = getComputedStyle(tonePreview.parentElement).borderTopLeftRadius;
-
   recommendationsScreen.dataset.toneInFlight = "";
+  toneFlightFront.replaceChildren(tonePreview.cloneNode(true));
+  toneFlightSummary.innerHTML = [
+    ["월세 예산", `${money(budget)}만 원`],
+    ...categories.map(({ label, colors }, i) => [label, `${shares[i]}%`, gradient(colors)]),
+  ].map(([label, value, color]) => `<div><dt>${color ? `<i style="--gradient:${color}"></i>` : ""}${label}</dt><dd>${value}</dd></div>`).join("");
   showScreen("cards", false);
   window.scrollTo(0, 0);
+  paintScreenWave("cards");
   const to = toneAlbum.getBoundingClientRect();
+  const width = document.documentElement.clientWidth;
+  const height = window.innerHeight;
+  const size = Math.min(412, width * .84, height * .77);
+  const center = { left: (width - size) / 2, top: (height - size) / 2, width: size, height: size };
   const zoom = siteScale();
-  const offset = `translate(${(from.left - to.left) / zoom}px, ${(from.top - to.top) / zoom}px)`;
-  const scale = `scale(${from.width / to.width}, ${from.height / to.height})`;
-  const animation = toneAlbum.animate([
-    { transform: `${offset} ${scale}`, borderRadius: `${radius} ${radius} 0 0` },
-    { transform: "none", borderRadius: "0" },
-  ], { duration: 640, easing: "cubic-bezier(.35, .06, .2, 1)", fill: "both" });
-  toneHandoff = animation;
+  const transformAt = (box) => `translate(${box.left / zoom}px, ${box.top / zoom}px)
+    scale(${box.width / size}, ${box.height / size})`;
+  toneFlight.style.width = `${size / zoom}px`;
+  toneFlight.hidden = false;
+  const duration = 3650;
+  const flight = toneFlight.animate([
+    { transform: transformAt(from), offset: 0, easing: "cubic-bezier(.25, .65, .25, 1)" },
+    { transform: transformAt(center), offset: .14 },
+    { transform: transformAt(center), offset: .86, easing: "cubic-bezier(.45, .05, .25, 1)" },
+    { transform: transformAt(to), offset: 1 },
+  ], { duration, fill: "both" });
+  const flip = toneFlightCard.animate([
+    { transform: "rotateY(0deg)", offset: 0 },
+    { transform: "rotateY(0deg)", offset: .14, easing: "ease-in-out" },
+    { transform: "rotateY(180deg)", offset: .29 },
+    { transform: "rotateY(180deg)", offset: .72, easing: "ease-in-out" },
+    { transform: "rotateY(360deg)", offset: .86 },
+    { transform: "rotateY(360deg)", offset: 1 },
+  ], { duration, fill: "both" });
+  const destinationWave = routeWaves.cards.parentElement;
+  const waveBox = destinationWave.getBoundingClientRect();
+  const ribbonHeight = Math.min(132, height * .23);
+  const ribbon = { left: 0, top: center.top - ribbonHeight * .7, width, height: ribbonHeight };
+  const wave = destinationWave.animate([
+    { transform: moveWaveBetween(fromWave, waveBox), opacity: .72, offset: 0, easing: "ease-in-out" },
+    { transform: moveWaveBetween(ribbon, waveBox), opacity: .62, offset: .23 },
+    { transform: moveWaveBetween(ribbon, waveBox), opacity: .62, offset: .73, easing: "ease-in-out" },
+    { transform: "none", offset: 1 },
+  ], { duration, fill: "both" });
+  toneHandoff = { flight, flip, wave };
   const finish = () => {
-    if (toneHandoff === animation) finishToneHandoff(true);
+    if (toneHandoff?.flight === flight) finishToneHandoff(true);
   };
-  animation.finished.then(finish, finish);
+  flight.finished.then(finish, finish);
 }
 
 function finishToneHandoff(reveal) {
   if (!toneHandoff) return;
-  const animation = toneHandoff;
+  const { flight, flip, wave } = toneHandoff;
   toneHandoff = null;
-  animation.cancel();
+  flight.cancel();
+  flip.cancel();
+  wave.cancel();
+  toneFlight.hidden = true;
+  toneFlightFront.replaceChildren();
   delete recommendationsScreen.dataset.toneInFlight;
   if (reveal) revealScreen(recommendationsScreen, recommendationsInterface);
 }
@@ -1559,6 +1605,21 @@ function finishHandoffs(reveal) {
   finishToneHandoff(reveal);
 }
 
+function moveWaveBetween(from, to) {
+  const zoom = siteScale();
+  return `translate(${(from.left - to.left) / zoom}px, ${(from.top - to.top) / zoom}px)
+    scale(${from.width / to.width}, ${from.height / to.height})`;
+}
+
+function paintScreenWave(name) {
+  if (name === "settings") renderBudgetWave(signalPhase);
+  else if (name === "rhythm") renderRhythmWave(0, !motionPreference.matches);
+  else if (routeWaves[name]) {
+    const drawing = waveDrawing(routeWaves[name]);
+    if (drawing) paintRhythmWave(drawing, 0, !motionPreference.matches);
+  } else if (openingArt) renderOpeningWave(openingWaves[name], performance.now(), !motionPreference.matches, true);
+}
+
 window.addEventListener("resize", () => finishHandoffs(true));
 motionPreference.addEventListener("change", () => {
   stopBudgetDemo();
@@ -1572,6 +1633,7 @@ function navigate(next, updateUrl = false) {
   stopBudgetDemo();
   finishHandoffs(false);
   screenEntrance?.cancel();
+  screenWaveEntrance?.cancel();
   const root = document.documentElement;
   delete root.dataset.screenMotion;
   delete root.dataset.openingMotion;
@@ -1582,8 +1644,10 @@ function navigate(next, updateUrl = false) {
   }
   if (next === screen) return;
 
-  if (screen === "cover" && next === "settings" && !motionPreference.matches && coverCanvas.parentElement.hasAttribute("data-beat")) {
-    carryCoverToBudget();
+  const sourceWave = openingWaves[screen];
+  if (["cover", "background"].includes(screen) && next === "settings" &&
+      !motionPreference.matches && sourceWave.parentElement.hasAttribute("data-beat")) {
+    carryOpeningToBudget(sourceWave);
     return;
   }
 
@@ -1597,8 +1661,10 @@ function navigate(next, updateUrl = false) {
   }
 
   const forward = screenNames.indexOf(next) > screenNames.indexOf(screen);
-  const coverSlide = (screen === "cover" && next === "settings") || (screen === "settings" && next === "cover");
+  const openingPanels = ["cover", "background", "settings"];
+  const coverSlide = openingPanels.includes(screen) && openingPanels.includes(next);
   if (motionPreference.matches || !document.startViewTransition) {
+    const fromWave = screenWaves[screen]?.getBoundingClientRect();
     showScreen(next);
     if (!motionPreference.matches) {
       const entrance = coverSlide ? [
@@ -1611,20 +1677,28 @@ function navigate(next, updateUrl = false) {
       screenEntrance = document.getElementById(next).animate?.(entrance, {
         duration: coverSlide ? 720 : 210, easing: coverSlide ? "cubic-bezier(.55, .04, .24, 1)" : "ease-out",
       });
+      const incomingWave = screenWaves[next];
+      const toWave = incomingWave.getBoundingClientRect();
+      if (fromWave?.width && toWave.width && toWave.height) {
+        paintScreenWave(next);
+        screenWaveEntrance = incomingWave.animate?.([
+          { transform: moveWaveBetween(fromWave, toWave), transformOrigin: "top left" },
+          { transform: "none", transformOrigin: "top left" },
+        ], { duration: 620, easing: "cubic-bezier(.22, .61, .36, 1)" });
+      }
     }
     return;
   }
 
-  const opening = ["cover", "settings", "intro"].includes(screen) && ["cover", "settings", "intro"].includes(next);
   root.dataset.screenMotion = forward ? "forward" : "back";
-  if (opening) root.dataset.openingMotion = "";
+  root.dataset.openingMotion = "";
   if (coverSlide) root.dataset.coverSlide = root.dataset.screenMotion;
   const navigation = { destination: next, transition: null };
   screenNavigation = navigation;
   navigation.transition = document.startViewTransition(() => {
     if (screenNavigation !== navigation) return;
     showScreen(next);
-    if (opening && next === "settings") renderBudgetWave(signalPhase);
+    paintScreenWave(next);
   });
   const finish = () => {
     if (screenNavigation !== navigation) return;

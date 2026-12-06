@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#f7f8fb">
   <title>Find My Place</title>
   <meta name="description" content="나와 같은 리듬의 서울을 찾는 인터랙티브 프로젝트, Find My Place의 체험과 디자인 과정.">
-  <link rel="stylesheet" href="styles.css?v=budget-guide-once">
+  <link rel="stylesheet" href="styles.css?v=opening-background">
   <link rel="stylesheet" href="exhibition.css">
   <link rel="stylesheet" href="assets/exhibition/illustrations.css">
   <script src="district-data.js" defer></script>
-  <script src="app.js?v=budget-guide-once" defer></script>
+  <script src="app.js?v=opening-background" defer></script>
   <script src="assets/exhibition/illustrations.js" defer></script>
   <script src="exhibition.js" defer></script>
 </head>
@@ -29,6 +29,15 @@
   </header>
   <main class="stage">
     <canvas class="cover-flow-wave" id="cover-flow-wave" aria-hidden="true" hidden></canvas>
+    <div class="tone-flight" id="tone-flight" aria-hidden="true" hidden>
+      <div class="tone-flight-card">
+        <div class="tone-flight-front"></div>
+        <div class="tone-flight-back">
+          <h2>내 리듬</h2>
+          <dl></dl>
+        </div>
+      </div>
+    </div>
     <section class="screen cover" id="cover" aria-labelledby="cover-title">
       <div class="cover-visual" aria-hidden="true">
         <div class="cover-signal">
@@ -41,7 +50,26 @@
         <div class="cover-content">
           <h1 id="cover-title" lang="en">Find My Place</h1>
           <p class="cover-subtitle"><strong>나와 같은 리듬</strong>의 <strong>서울</strong>을 찾다.</p>
-          <button class="button primary" type="button" data-step="settings" lang="en"><span class="button-label">START</span><span class="button-icon" aria-hidden="true">↗</span></button>
+          <button class="button primary" type="button" data-step="background" lang="en"><span class="button-label">START</span><span class="button-icon" aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen opening-background" id="background" aria-labelledby="background-title" hidden>
+      <div class="cover-visual" aria-hidden="true">
+        <div class="cover-signal">
+          <canvas class="opening-wave-canvas" id="background-wave"></canvas>
+          <img src="assets/figma/cover-thumbnail-wave-top.svg" width="1920" height="608" alt="">
+          <img src="assets/figma/cover-thumbnail-wave-bottom.svg" width="1920" height="608" alt="">
+        </div>
+      </div>
+      <div class="background-content page-inner">
+        <h1 id="background-title">어떤 동네가<br>내 일상과 맞을까요?</h1>
+        <p>서울에서 살 곳을 고를 때는 월세도, 교통도, 생활환경도 중요해요. 정보가 흩어져 있어 내 기준으로 동네를 비교하기는 쉽지 않죠.</p>
+        <p>월세 예산과 다섯 가지 생활 기준을 조율해 보세요. <strong lang="en">Find My Place</strong>가 서울의 25개 자치구 중 내 일상에 가까운 곳을 찾아줘요.</p>
+        <div class="background-actions">
+          <button class="button back" type="button" data-step="cover" aria-label="표지로"><span class="button-icon" aria-hidden="true">←</span></button>
+          <button class="button primary flow-action" type="button" data-step="settings"><span class="button-label">월세 예산 맞추기</span><span class="button-icon" aria-hidden="true">↗</span></button>
         </div>
       </div>
     </section>
@@ -78,7 +106,7 @@
       </div>
       <div class="page-actions budget-actions page-inner">
         <p class="control-guide" id="budget-guide">다이얼을 돌리거나 가운데 금액을 직접 입력하세요.</p>
-        <button class="button back" type="button" data-step="cover" aria-label="표지로"><span class="button-icon" aria-hidden="true">←</span></button>
+        <button class="button back" type="button" data-step="background" aria-label="프로젝트 배경으로"><span class="button-icon" aria-hidden="true">←</span></button>
         <button class="button primary flow-action" type="button" data-step="intro"><span class="button-label">생활 리듬 보기</span><span class="button-icon" aria-hidden="true">↗</span></button>
       </div>
     </section>
@@ -87,7 +115,7 @@
       <div class="intro-inner page-inner">
         <div class="intro-heading">
           <h1 id="intro-title"><strong>당신의 리듬</strong>은 무엇인가요?</h1>
-          <p>방금 맞춘 파동에 다섯 가지 생활 리듬이 더해져요.</p>
+          <p>방금 맞춘 파동에 나에게 중요한 생활 리듬을 섞어 <strong>내 색</strong>을 만들어요.</p>
         </div>
         <div class="intro-wave" aria-hidden="true">
           <div class="cover-signal">
@@ -98,7 +126,6 @@
         </div>
         <div class="intro-summary">
           <ul class="intro-palette" id="intro-palette" role="list" aria-label="서울의 다섯 생활 리듬"></ul>
-          <p>나에게 중요한 생활 리듬을 섞어 <strong>내 색</strong>을 만들어요.</p>
           <div class="page-actions intro-actions">
             <button class="button back" type="button" data-step="settings" aria-label="월세 예산으로"><span class="button-icon" aria-hidden="true">←</span></button>
             <button class="button primary flow-action" type="button" data-step="rhythm"><span class="button-label">내 리듬 조율하기</span><span class="button-icon" aria-hidden="true">↗</span></button>
@@ -137,6 +164,7 @@
     </section>
 
     <section class="screen recommendations" id="cards" aria-labelledby="cards-title" hidden>
+      <div class="route-wave" aria-hidden="true"><canvas></canvas></div>
       <div class="page-heading page-inner">
         <h1 class="display-title" id="cards-title" lang="en">My Tone</h1>
         <p class="page-lede"><strong>내 색과 닮은 동네</strong>부터 모았어요. 카드 왼쪽 위 버튼을 눌러 월세와 생활 지표를 확인해보세요.</p>
@@ -163,6 +191,7 @@
     </section>
 
     <section class="screen result" id="result" aria-labelledby="result-title" hidden>
+      <div class="route-wave" aria-hidden="true"><canvas></canvas></div>
       <div class="page-heading page-inner">
         <h1 class="display-title" id="result-title" lang="en">Sound Check</h1>
         <p class="page-lede"><strong>나와 <span data-district></span>의 리듬</strong>이 어디서 닮고 달라지는지 살펴보세요.</p>
@@ -237,6 +266,7 @@
     </section>
 
     <section class="screen directory" id="directory" aria-labelledby="directory-title" hidden>
+      <div class="route-wave" aria-hidden="true"><canvas></canvas></div>
       <div class="page-heading page-inner">
         <h1 id="directory-title">서울의 동네들</h1>
         <p class="page-lede"><strong>서울의 25개 자치구</strong>를 둘러보세요. 카드를 뒤집으면 동네의 생활 지표를 볼 수 있어요.</p>
