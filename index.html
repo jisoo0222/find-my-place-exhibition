@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#f7f8fb">
   <title>Find My Place</title>
   <meta name="description" content="나와 같은 리듬의 서울을 찾는 인터랙티브 프로젝트, Find My Place의 체험과 디자인 과정.">
-  <link rel="stylesheet" href="styles.css?v=compare-story">
+  <link rel="stylesheet" href="styles.css?v=district-comparison-guide">
   <link rel="stylesheet" href="exhibition.css">
   <link rel="stylesheet" href="assets/exhibition/illustrations.css">
   <script src="district-data.js" defer></script>
-  <script src="app.js?v=compare-story" defer></script>
+  <script src="app.js?v=district-comparison-guide" defer></script>
   <script src="assets/exhibition/illustrations.js" defer></script>
   <script src="exhibition.js" defer></script>
 </head>
@@ -165,7 +165,10 @@
     </section>
 
     <section class="screen recommendations" id="cards" aria-labelledby="cards-title" hidden>
-      <div class="route-wave" aria-hidden="true"><canvas></canvas></div>
+      <div class="recommendation-guide" aria-hidden="true">
+        <p id="recommendation-guide-copy" aria-live="polite"></p>
+        <ul id="recommendation-color-legend" role="list"></ul>
+      </div>
       <div class="page-heading page-inner">
         <h1 class="display-title" id="cards-title" lang="en">My Tone</h1>
         <p class="page-lede">카드를 고르면 <strong>내 색 옆에 그 동네의 색</strong>이 펼쳐져요.</p>
@@ -197,10 +200,9 @@
     </section>
 
     <section class="screen result" id="result" aria-labelledby="result-title" hidden>
-      <div class="route-wave" aria-hidden="true"><canvas></canvas></div>
       <div class="page-heading page-inner">
         <h1 class="display-title" id="result-title" lang="en">Sound Check</h1>
-        <p class="page-lede"><strong>나와 <span data-district></span>의 리듬</strong>이 어디서 닮고 달라지는지 살펴보세요.</p>
+        <p class="page-lede"><strong>나와 <span class="result-district-picker"><select id="result-district" aria-label="비교할 자치구"></select></span>의 리듬</strong>이 어디서 닮고 달라지는지 살펴보세요.</p>
         <div class="page-actions">
           <button class="button back" type="button" data-step="cards" aria-label="자치구 추천으로"><span class="button-icon" aria-hidden="true">←</span></button>
           <button class="button primary flow-action save" type="button" id="save"><span class="button-label">결과 저장</span></button>
@@ -272,15 +274,26 @@
     </section>
 
     <section class="screen directory" id="directory" aria-labelledby="directory-title" hidden>
-      <div class="route-wave" aria-hidden="true"><canvas></canvas></div>
       <div class="page-heading page-inner">
         <h1 id="directory-title">서울의 동네들</h1>
-        <p class="page-lede"><strong>서울의 25개 자치구</strong>를 둘러보세요. 카드를 뒤집으면 동네의 생활 지표를 볼 수 있어요.</p>
+        <p class="page-lede">카드를 누르면 내 리듬과 바로 비교할 수 있어요. 여러 카드를 뒤집으면 <strong>동네끼리 비교</strong>할 수 있어요.</p>
         <div class="page-actions">
           <button class="button back directory-return" type="button" data-step="result">← 결과로 돌아가기</button>
         </div>
       </div>
       <ul class="district-cards directory-cards page-inner" id="all-districts" aria-label="서울 25개 자치구"></ul>
+      <div class="directory-compare-dock" hidden>
+        <button class="button primary flow-action" type="button" id="compare-open-districts"><span class="button-label">뒤집은 동네 비교</span><span id="open-district-count"></span><span class="button-icon" aria-hidden="true">↗</span></button>
+      </div>
+      <dialog class="directory-comparison" id="directory-comparison" aria-labelledby="directory-comparison-title">
+        <div class="directory-comparison-heading">
+          <h2 id="directory-comparison-title">동네끼리 비교</h2>
+          <form method="dialog"><button class="button back" type="submit" aria-label="비교 닫기">×</button></form>
+        </div>
+        <div class="district-table-frame" tabindex="0" role="region" aria-label="선택한 자치구 비교표">
+          <table id="open-district-table"></table>
+        </div>
+      </dialog>
     </section>
     <p class="status" id="status" role="status" hidden></p>
     <article class="exhibition" aria-labelledby="project-title">

@@ -42,13 +42,15 @@ const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 const weightBox = $("#weights");
 const list = $("#districts");
 const directoryList = $("#all-districts");
+const resultDistrict = $("#result-district");
+const directoryComparison = $("#directory-comparison");
+const directoryCompareDock = $(".directory-compare-dock");
 const colorPanel = $(".color-compare");
 const switcher = $(".spectrum-switch");
 const frequencyGraph = $("#frequency-graph");
 const rhythmCanvas = $("#rhythm-wave");
 const rhythmArt = rhythmCanvas.parentElement;
-const routeWaves = Object.fromEntries(["cards", "result", "directory"].map((name) => [name, $(`#${name} .route-wave canvas`)]));
-const screenWaves = { ...openingWaves, ...routeWaves, settings: budgetCanvas, rhythm: rhythmCanvas };
+const screenWaves = { ...openingWaves, settings: budgetCanvas, rhythm: rhythmCanvas };
 const currentFlips = new Set();
 const directoryFlips = new Set();
 let screen = null;
@@ -421,11 +423,10 @@ const signalVisibility = new IntersectionObserver((entries) => {
   });
   scheduleSignalFrame();
 });
-Object.values({ ...openingWaves, ...routeWaves }).forEach((canvas) => signalVisibility.observe(canvas));
+Object.values(openingWaves).forEach((canvas) => signalVisibility.observe(canvas));
 
 function shouldRenderSignal() {
   return !document.hidden && (introHandoff || screen === "settings" || screen === "rhythm" ||
-    visibleSignalCanvases.has(routeWaves[screen]) ||
     ((openingArt || (screen === "intro" && introCarryWidth)) &&
       visibleSignalCanvases.has(openingWaves[screen]) && (screen === "intro" || !motionPreference.matches)));
 }
@@ -677,9 +678,6 @@ function renderSignalFrame(now) {
   if (rhythmHandoff) renderRhythmHandoff(now, elapsed);
   else if (screen === "settings") {
     renderBudgetWave(animate ? signalPhase : .17, animate ? previewBudgetIntensity(now) : budgetIntensity);
-  } else if (routeWaves[screen]) {
-    const drawing = waveDrawing(routeWaves[screen]);
-    if (drawing) paintRhythmWave(drawing, elapsed, animate);
   } else renderRhythmWave(elapsed, animate, animate ? previewEqualizer(now) : shares);
   if (animate) scheduleSignalFrame();
 }
@@ -1027,7 +1025,8 @@ function districtCard({ place, index }, position) {
   const summary = metricSummaries(place);
   const status = isRecommendation ? budgetStatus(place.rent) : "";
   return `<li class="district-card" data-place="${index}" style="${toneStyle(districtTone(place))}">
-    ${isRecommendation ? `<button class="card-select" type="button" aria-label="${title} 비교 대상으로 선택" aria-pressed="false"></button>` : ""}
+    <button class="card-select" type="button" aria-label="${title} ${isRecommendation ? "비교 대상으로 선택" : "내 리듬과 비교"}"
+      ${isRecommendation ? 'aria-pressed="false"' : ""}></button>
     <button class="flip-symbol" type="button" aria-label="${title} 카드 뒤집기" aria-expanded="false" aria-controls="${detailsId}">${cardFlipIcon}</button>
     <span class="district-inner">
       <span class="card-front" aria-hidden="true">
@@ -1057,7 +1056,7 @@ function applyCardState(container, flips) {
     card.toggleAttribute("data-selected", active);
     $(".flip-symbol", card).setAttribute("aria-expanded", String(flipped));
     $(".card-back", card).setAttribute("aria-hidden", String(!flipped));
-    $(".card-select", card)?.setAttribute("aria-pressed", String(active));
+    if (container === list) $(".card-select", card).setAttribute("aria-pressed", String(active));
   });
   if (container === list && selectedDistrict != null) {
     $("#compare-label").textContent = `${districts[selectedDistrict].name} 비교`;
@@ -1068,6 +1067,10 @@ function applyCardState(container, flips) {
       paintTones("#recommendation-tone", districtTone(place));
       if (!list.closest(".recommendations").hasAttribute("data-tone-in-flight")) revealRecommendationMatch();
     }
+  }
+  if (container === directoryList) {
+    directoryCompareDock.hidden = directoryFlips.size < 2;
+    $("#open-district-count").textContent = directoryFlips.size;
   }
 }
 
@@ -1086,6 +1089,39 @@ function revealRecommendationMatch(delay = 0) {
   ];
 }
 
+const recommendationGuide = $(".recommendation-guide");
+const recommendationGuideCopy = $("#recommendation-guide-copy");
+$("#recommendation-color-legend").innerHTML = categories.map(({ label, colors }) =>
+  `<li style="--color:${colors[1]}"><i aria-hidden="true"></i>${label}</li>`).join("");
+let recommendationGuideShown = false;
+let recommendationGuideTimers = [];
+
+function stopRecommendationGuide() {
+  recommendationGuideTimers.forEach((timer) => clearTimeout(timer));
+  recommendationGuideTimers = [];
+  delete recommendationsScreen.dataset.comparisonGuide;
+  recommendationGuide.setAttribute("aria-hidden", "true");
+}
+
+function startRecommendationGuide() {
+  if (recommendationGuideShown || motionPreference.matches) return false;
+  recommendationGuideShown = true;
+  recommendationGuideTimers = [setTimeout(() => {
+    matchReveal.forEach((animation) => animation?.cancel());
+    recommendationsScreen.dataset.comparisonGuide = "personal";
+    recommendationGuide.setAttribute("aria-hidden", "false");
+    recommendationGuideCopy.textContent = "다섯 색은 생활 기준을 뜻해요. 중요하게 고른 기준의 색이 내 색에 더 많이 담겨요.";
+  }, 260), setTimeout(() => {
+    recommendationsScreen.dataset.comparisonGuide = "pair";
+    recommendationGuideCopy.textContent = "동네 색에는 그 지역의 생활환경이 담겨요. 내 색 옆에 놓고 어디가 닮았는지 살펴보세요.";
+    revealRecommendationMatch();
+  }, 2510), setTimeout(stopRecommendationGuide, 5260)];
+  return true;
+}
+
+list.addEventListener("pointerdown", stopRecommendationGuide);
+list.addEventListener("focusin", stopRecommendationGuide);
+
 function renderRecommendations() {
   const places = recommendedPlaces();
   if (!places.some(({ index }) => index === selectedDistrict)) {
@@ -1097,9 +1133,9 @@ function renderRecommendations() {
   applyCardState(list, currentFlips);
 }
 
-directoryList.innerHTML = districts.map((place, index) => ({ place, index }))
-  .sort((a, b) => a.place.name.localeCompare(b.place.name, "ko"))
-  .map((entry) => districtCard(entry)).join("");
+const alphabeticalDistricts = districts.map((place, index) => ({ place, index }))
+  .sort((a, b) => a.place.name.localeCompare(b.place.name, "ko"));
+directoryList.innerHTML = alphabeticalDistricts.map((entry) => districtCard(entry)).join("");
 applyCardState(directoryList, directoryFlips);
 
 [[list, currentFlips], [directoryList, directoryFlips]].forEach(([container, flips]) => {
@@ -1108,6 +1144,10 @@ applyCardState(directoryList, directoryFlips);
     if (!action) return;
     const index = Number(action.closest("[data-place]").dataset.place);
     if (action.classList.contains("card-select")) {
+      if (container === directoryList) {
+        openDistrictResult(index);
+        return;
+      }
       selectedDistrict = index;
       selectedByUser = true;
     } else if (flips.has(index)) {
@@ -1117,6 +1157,36 @@ applyCardState(directoryList, directoryFlips);
     }
     applyCardState(container, flips);
   });
+});
+
+function openDistrictResult(index) {
+  selectedDistrict = index;
+  selectedByUser = true;
+  resultScroll = null;
+  navigate("result", true);
+}
+
+$("#compare-open-districts").addEventListener("click", () => {
+  if (directoryFlips.size < 2) return;
+  const entries = [...directoryFlips].map((index) => ({ index, place: districts[index], indicators: regionIndicators(districts[index]) }));
+  const heading = entries.map(({ index, place }) => `<th scope="col">
+    <div class="tone-art" aria-hidden="true" style="${toneStyle(districtTone(place))}">${toneMarkup}</div>
+    <button type="button" data-compare-place="${index}" aria-label="${place.name}와 내 리듬 비교">${place.name}</button>
+  </th>`).join("");
+  const rows = [
+    ["월세", ({ place }) => `${money(place.rent)}만 원`],
+    ["중위보증금", ({ place }) => `${money(place.deposit)}만 원`],
+    ...categories.map(({ label }, i) => [label, ({ indicators }) => `${indicators[i].rank}위`]),
+  ];
+  $("#open-district-table").innerHTML = `<thead><tr><th scope="col">생활 지표</th>${heading}</tr></thead>
+    <tbody>${rows.map(([label, value]) => `<tr><th scope="row">${label}</th>
+      ${entries.map((entry) => `<td>${value(entry)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  directoryComparison.showModal();
+});
+
+directoryComparison.addEventListener("click", (event) => {
+  const districtButton = event.target.closest("[data-compare-place]");
+  if (districtButton) openDistrictResult(Number(districtButton.dataset.comparePlace));
 });
 
 function comparisonShares(place) {
@@ -1231,7 +1301,9 @@ $("#frequency-axis").innerHTML = categories.map(({ label, colors }) =>
   `<span>${label}<i style="--gradient:${gradient(colors)}"></i></span>`).join("");
 
 function renderResult() {
-  const place = districts[selectedDistrict ?? recommendedPlaces()[0].index];
+  const index = selectedDistrict ?? recommendedPlaces()[0].index;
+  resultDistrict.value = index;
+  const place = districts[index];
   const comparison = comparisonShares(place);
   const indicators = regionIndicators(place);
   const difference = place.rent - budget;
@@ -1269,6 +1341,12 @@ function renderResult() {
       <div><span>중위보증금</span><strong>${money(place.deposit)}</strong><span>만 원</span></div>
     </div></article>`;
 }
+
+resultDistrict.addEventListener("change", () => {
+  selectedDistrict = Number(resultDistrict.value);
+  selectedByUser = true;
+  renderResult();
+});
 
 colorPanel.addEventListener("click", (event) => {
   const button = event.target.closest("[data-color]");
@@ -1381,13 +1459,20 @@ function showScreen(next, focus = true) {
   });
   scheduleSignalFrame();
   if (next === "rhythm" && (focus || !["settings", "intro"].includes(previous))) startEqualizerDemo(650);
-  if (next === "cards") renderRecommendations();
+  if (next === "cards") {
+    renderRecommendations();
+    if (!recommendationsScreen.hasAttribute("data-tone-in-flight")) startRecommendationGuide();
+  }
   if (next === "result") {
     const recommendations = recommendedPlaces();
-    if (!selectedByUser || !recommendations.some(({ index }) => index === selectedDistrict)) {
+    if (!selectedByUser || selectedDistrict == null) {
       selectedByUser = false;
       selectedDistrict = recommendations[0].index;
     }
+    const recommendedIndices = new Set(recommendations.map(({ index }) => index));
+    const options = (entries) => entries.map(({ place, index }) => `<option value="${index}">${place.name}</option>`).join("");
+    resultDistrict.innerHTML = `<optgroup label="추천 자치구">${options(recommendations)}</optgroup>
+      <optgroup label="다른 자치구">${options(alphabeticalDistricts.filter(({ index }) => !recommendedIndices.has(index)))}</optgroup>`;
     renderResult();
   }
   if (focus) {
@@ -1723,7 +1808,6 @@ function carryToneToRecommendations() {
   ].map(([label, value, color]) => `<div><dt>${color ? `<i style="--gradient:${color}"></i>` : ""}${label}</dt><dd>${value}</dd></div>`).join("");
   showScreen("cards", false);
   window.scrollTo(0, 0);
-  paintScreenWave("cards");
   const to = toneAlbum.getBoundingClientRect();
   const width = document.documentElement.clientWidth;
   const height = window.innerHeight;
@@ -1767,7 +1851,7 @@ function finishToneHandoff(reveal) {
   delete recommendationsScreen.dataset.toneInFlight;
   if (reveal) {
     revealScreen(recommendationsScreen, recommendationsInterface);
-    revealRecommendationMatch(350);
+    if (!startRecommendationGuide()) revealRecommendationMatch(350);
   }
 }
 
@@ -1798,16 +1882,16 @@ function moveWaveBetween(from, to) {
 function paintScreenWave(name) {
   if (name === "settings") renderBudgetWave(signalPhase);
   else if (name === "rhythm") renderRhythmWave(0, !motionPreference.matches);
-  else if (routeWaves[name]) {
-    const drawing = waveDrawing(routeWaves[name]);
-    if (drawing) paintRhythmWave(drawing, 0, !motionPreference.matches);
-  } else if (openingArt) renderOpeningWave(openingWaves[name], performance.now(), !motionPreference.matches, true);
+  else if (openingArt && openingWaves[name]) {
+    renderOpeningWave(openingWaves[name], performance.now(), !motionPreference.matches, true);
+  }
 }
 
 window.addEventListener("resize", () => finishHandoffs(true));
 motionPreference.addEventListener("change", () => {
   stopBudgetDemo();
   stopEqualizerDemo();
+  stopRecommendationGuide();
   finishHandoffs(true);
 });
 
@@ -1815,8 +1899,10 @@ function navigate(next, updateUrl = false) {
   if (next === (screenNavigation?.destination ?? screen)) return;
   screenNavigation?.transition.skipTransition();
   screenNavigation = null;
+  if (directoryComparison.open) directoryComparison.close();
   stopBudgetDemo();
   stopEqualizerDemo();
+  stopRecommendationGuide();
   coverRipples = [];
   coverScreen.removeAttribute("data-wave-ripple");
   finishHandoffs(false);
@@ -1870,8 +1956,8 @@ function navigate(next, updateUrl = false) {
         duration: coverSlide ? 720 : 210, easing: coverSlide ? "cubic-bezier(.55, .04, .24, 1)" : "ease-out",
       });
       const incomingWave = screenWaves[next];
-      const toWave = incomingWave.getBoundingClientRect();
-      if (fromWave?.width && toWave.width && toWave.height) {
+      const toWave = incomingWave?.getBoundingClientRect();
+      if (fromWave?.width && toWave?.width && toWave.height) {
         paintScreenWave(next);
         screenWaveEntrance = incomingWave.animate?.([
           { transform: moveWaveBetween(fromWave, toWave), transformOrigin: "top left" },
