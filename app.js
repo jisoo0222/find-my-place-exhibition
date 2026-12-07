@@ -1567,6 +1567,7 @@ function screenFromUrl() {
 function showScreen(next, focus = true) {
   if (screen === next) return;
   const previous = screen;
+  if (previous === "cover") coverPointerTrail.replaceChildren();
   $("#status").hidden = true;
   if (previous === "result" && next === "directory") resultScroll = window.scrollY;
   if (["cover", "background"].includes(previous) && next === "settings") {
@@ -1628,6 +1629,7 @@ let introHandoff = null;
 let rhythmHandoff = null;
 let toneHandoff = null;
 const coverScreen = $("#cover");
+const coverPointerTrail = $(".cover-pointer-trail", coverScreen);
 const stage = coverScreen.parentElement;
 const budgetScreen = $("#settings");
 const coverFlowWave = $("#cover-flow-wave");
@@ -2149,38 +2151,43 @@ function showNotice(message) {
 
 function enableExperienceCursor() {
   const cursor = $(".experience-cursor");
-  const ring = $(".cursor-ring", cursor);
-  const dot = $(".cursor-dot", cursor);
   const mouse = matchMedia("(any-hover: hover) and (any-pointer: fine) and (forced-colors: none)");
-  let x, y, ringX, ringY, scale;
-  let frame = 0;
-  let lastFrame = 0;
+  const waves = categories.map(({ profile }, i) => ({
+    color: tint(equalizerInks[i], "#141824", .11),
+    bars: Array.from({ length: 9 }, (_, bar) => {
+      const height = 10 + 62 * interpolate(profile, bar / 8);
+      return `<i style="--bar-height:${height}%"></i>`;
+    }).join(""),
+  }));
+  let scale;
+  let previousStamp;
+  let nextWave = 0;
 
-  const move = (part, left, top) => {
-    part.style.transform = `translate3d(${left}px, ${top}px, 0)`;
-  };
   const hide = () => {
+    previousStamp = null;
     if (cursor.hidden) return;
     cursor.hidden = true;
     delete document.body.dataset.experienceCursor;
-    cancelAnimationFrame(frame);
-    frame = lastFrame = 0;
   };
-  const follow = (now) => {
-    const elapsed = lastFrame ? Math.min(40, now - lastFrame) : 16;
-    const approach = 1 - Math.exp(-elapsed / 70);
-    lastFrame = now;
-    ringX = mix(ringX, x, approach);
-    ringY = mix(ringY, y, approach);
-    if (Math.hypot(x - ringX, y - ringY) < .5) {
-      move(ring, x, y);
-      ringX = x;
-      ringY = y;
-      frame = lastFrame = 0;
-      return;
-    }
-    move(ring, ringX, ringY);
-    frame = requestAnimationFrame(follow);
+  const leaveWave = (x, y) => {
+    const dx = previousStamp ? x - previousStamp.x : 0;
+    const dy = previousStamp ? y - previousStamp.y : 0;
+    const spacing = clamp(window.innerWidth * .024, 18, 32);
+    if (previousStamp && Math.hypot(dx, dy) < spacing) return;
+
+    const { left, top } = coverPointerTrail.getBoundingClientRect();
+    const wave = waves[nextWave];
+    const stamp = document.createElement("span");
+    stamp.className = "cover-trail-stamp";
+    stamp.style.left = `${(x - left) / scale}px`;
+    stamp.style.top = `${(y - top) / scale}px`;
+    stamp.style.color = wave.color;
+    stamp.style.setProperty("--tilt", `${Math.atan2(dy, Math.max(1, Math.abs(dx))) * 11}deg`);
+    stamp.innerHTML = wave.bars;
+    if (coverPointerTrail.childElementCount >= 30) coverPointerTrail.firstElementChild.remove();
+    coverPointerTrail.append(stamp);
+    previousStamp = { x, y };
+    nextWave = (nextWave + 1) % waves.length;
   };
   const track = (event) => {
     const target = event.target;
@@ -2193,29 +2200,19 @@ function enableExperienceCursor() {
 
     const entering = cursor.hidden;
     if (entering) scale = siteScale();
-    x = event.clientX / scale;
-    y = event.clientY / scale;
-    move(dot, x, y);
-    if (entering || motionPreference.matches) {
-      ringX = x;
-      ringY = y;
-      move(ring, x, y);
-    } else if (!frame) {
-      frame = requestAnimationFrame(follow);
-    }
-
-    const readout = target.closest("[data-tone-source]") ? toneWeightReadout :
-      target.closest(".color-composite") ? differenceReadout : null;
-    const color = readout && !readout.hidden ? readout.style.getPropertyValue("--readout-ink") :
-      target.closest(".weight")?.style.getPropertyValue("--slider-ink");
-    cursor.style.color = color || "";
-    cursor.toggleAttribute("data-interactive", Boolean(target.closest("button:not(:disabled), a[href], .weight-slider, .dial-hit")));
+    const { clientX, clientY } = event;
+    cursor.style.transform = `translate3d(${clientX / scale}px, ${clientY / scale}px, 0)`;
     if (entering) {
       cursor.hidden = false;
       document.body.dataset.experienceCursor = "";
     }
+    if (event.type === "pointermove" && !motionPreference.matches && screen === "cover" && coverScreen.contains(target)) {
+      leaveWave(clientX, clientY);
+    }
   };
 
+  coverPointerTrail.addEventListener("animationend", (event) => event.target.remove());
+  coverScreen.addEventListener("pointerleave", () => { previousStamp = null; });
   document.addEventListener("pointerover", track, { passive: true });
   document.addEventListener("pointermove", track, { passive: true });
   document.documentElement.addEventListener("pointerleave", hide);
@@ -2225,7 +2222,10 @@ function enableExperienceCursor() {
   window.addEventListener("resize", hide);
   window.addEventListener("scroll", hide, { passive: true });
   mouse.addEventListener("change", hide);
-  motionPreference.addEventListener("change", hide);
+  motionPreference.addEventListener("change", () => {
+    hide();
+    coverPointerTrail.replaceChildren();
+  });
 }
 
 enableExperienceCursor();
