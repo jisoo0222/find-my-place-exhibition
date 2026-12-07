@@ -72,7 +72,8 @@ const introPalette = $("#intro-palette");
 // Horizontal peaks measured from the shared opening wave artwork.
 const introPeaks = [.1276, .3047, .5026, .6953, .8776];
 let previewStarted = 0;
-let previewLevels = categories.map(() => 0);
+const previewLevels = categories.map(() => 0);
+const previewBeats = categories.map(() => 0);
 let introBudgetFrame = null;
 introPalette.innerHTML = categories.map(({ label, colors }, i) => {
   const offset = (introPeaks[i] * categories.length - i - .5) * 100;
@@ -467,13 +468,19 @@ function waveDrawing(canvas) {
   return clearWave(canvas, width, height);
 }
 
+function previewBeat(age, start, duration) {
+  const progress = clamp((age - start) / duration, 0, 1);
+  return (4 * progress * (1 - progress)) ** 2;
+}
+
 function advanceRhythmPreview(now, animate) {
   const elapsed = now - previewStarted - 320;
   const interval = 1050;
   introPalette.toggleAttribute("data-revealing", animate);
   paletteItems.forEach((item, i) => {
     const age = elapsed - i * interval;
-    previewLevels[i] = animate ? smoothStep(clamp(age / 760, 0, 1)) : 1;
+    previewLevels[i] = animate ? smoothStep(clamp(age / 740, 0, 1)) : 1;
+    previewBeats[i] = animate ? previewBeat(age, 100, 390) + .52 * previewBeat(age, 470, 380) : 0;
     item.toggleAttribute("data-revealed", !animate || age >= 290);
   });
 }
@@ -630,14 +637,17 @@ function paintPreviewColors(ctx, width, height) {
   previewLevels.forEach((level, i) => {
     if (level < .01) return;
     const center = introPeaks[i] * width;
-    const radius = span * (.27 + .43 * level);
-    const tint = ctx.createLinearGradient(center - radius, 0, center + radius, 0);
-    tint.addColorStop(0, "transparent");
-    tint.addColorStop(.36, categories[i].colors[1]);
-    tint.addColorStop(.64, categories[i].colors[1]);
-    tint.addColorStop(1, "transparent");
-    ctx.globalAlpha = level * .96;
-    ctx.fillStyle = tint;
+    const beat = previewBeats[i];
+    const radius = span * (.27 + .43 * level + .12 * beat);
+    const [light, base] = categories[i].colors;
+    const color = beat ? tint(base, light, .3 * beat) : base;
+    const gradient = ctx.createLinearGradient(center - radius, 0, center + radius, 0);
+    gradient.addColorStop(0, "transparent");
+    gradient.addColorStop(.36, color);
+    gradient.addColorStop(.64, color);
+    gradient.addColorStop(1, "transparent");
+    ctx.globalAlpha = Math.min(.99, level * .96 + .48 * beat);
+    ctx.fillStyle = gradient;
     ctx.fillRect(center - radius, 0, radius * 2, height);
   });
   ctx.restore();
@@ -662,7 +672,8 @@ function renderSignalFrame(now) {
   const openingWave = openingWaves[screen];
   if (openingWave) {
     renderOpeningWave(openingWave, now);
-    const carriedWaveSettled = screen === "intro" && introBudgetFrame && previewLevels.every((level) => level === 1);
+    const carriedWaveSettled = screen === "intro" && introBudgetFrame &&
+      previewLevels.every((level, i) => level === 1 && previewBeats[i] === 0);
     if (!motionPreference.matches && !carriedWaveSettled) scheduleSignalFrame();
     return;
   }
@@ -1594,6 +1605,7 @@ function showScreen(next, focus = true) {
     }
     previewStarted = performance.now();
     previewLevels.fill(0);
+    previewBeats.fill(0);
     introPalette.toggleAttribute("data-revealing", Boolean(openingArt || introBudgetFrame) && !motionPreference.matches);
     paletteItems.forEach((item) => item.removeAttribute("data-revealed"));
   }
