@@ -856,8 +856,6 @@ body[data-screen="rhythm"]:has(.rhythm[data-wave-in-flight]) > .studio-header { 
 .tone-inspection-controls { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; }
 .tone-inspection-controls button { border: 0; background: transparent; cursor: crosshair; }
 .tone-inspection-controls button:focus-visible { outline: 2px solid #fff; outline-offset: -5px; }
-.recommendations[data-comparison-guide="personal"] .tone-inspection-controls { grid-template-columns: 1fr; }
-.recommendations[data-comparison-guide="personal"] [data-tone-source="district"] { display: none; }
 .tone-weight-readout {
   position: fixed;
   z-index: 6;
@@ -913,10 +911,11 @@ body[data-screen="cards"]:has(.recommendations[data-tone-in-flight]) > .studio-h
 body[data-screen="cards"] > .studio-header { transition: opacity 240ms ease-out; }
 .recommendations[data-comparison-guide] :is(.page-heading, .district-card:not([data-selected])),
 body[data-screen="cards"]:has(.recommendations[data-comparison-guide]) > .studio-header { opacity: .24; }
-.recommendations[data-comparison-guide="personal"] :is(.album-match, #recommendation-tone-name) { visibility: hidden; }
 .recommendation-guide {
   position: absolute;
   z-index: 3;
+  inset: 14% clamp(5px, 1.2vw, 16px) auto auto;
+  width: min(41%, 440px);
   padding: clamp(9px, 1.4vw, 18px);
   border: 1px solid var(--rule);
   border-radius: 12px;
@@ -932,14 +931,6 @@ body[data-screen="cards"]:has(.recommendations[data-comparison-guide]) > .studio
   transition: opacity 240ms ease-out, visibility 240ms;
 }
 .recommendations[data-comparison-guide] .recommendation-guide { opacity: 1; visibility: visible; }
-.recommendations[data-comparison-guide="personal"] .recommendation-guide {
-  inset: auto auto calc(100% + 8px) 0;
-  width: min(49%, 420px);
-}
-.recommendations[data-comparison-guide="pair"] .recommendation-guide {
-  inset: 14% clamp(5px, 1.2vw, 16px) auto auto;
-  width: min(41%, 440px);
-}
 .tone-flight {
   position: fixed;
   z-index: 4;
@@ -1769,11 +1760,10 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
   .album-info { flex-direction: column; align-items: flex-start; gap: 2px; padding: 5px 6px; }
   .album-info h2 { font-size: clamp(12px, 3.5vw, 16px); }
   .album-info p { font-size: clamp(9px, 2.5vw, 11px); }
-  .recommendation-guide { font-size: clamp(11px, 3.25vw, 14px); }
-  .recommendations[data-comparison-guide="personal"] .recommendation-guide { width: min(83%, 300px); }
-  .recommendations[data-comparison-guide="pair"] .recommendation-guide {
+  .recommendation-guide {
     inset: auto 0 calc(100% - var(--album-size)) auto;
     width: calc(100% - var(--album-size) - 10px);
+    font-size: clamp(11px, 3.25vw, 14px);
   }
 }
 @media (max-width: 640px) and (min-height: 740px) and (orientation: portrait) {
@@ -1789,7 +1779,6 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
   .recommendations .page-heading p { grid-column: 2; font-size: 12px; }
   .recommendations .page-heading .page-actions { grid-column: 3; }
   .district-explorer { margin-top: 18px; }
-  .recommendations[data-comparison-guide="personal"] .recommendation-guide { inset: 4px auto auto 4px; }
 }
 @media (max-width: 640px) and (max-height: 460px) and (orientation: landscape) {
   [data-screen="cards"] .studio-header {

@@ -1114,11 +1114,10 @@ function revealRecommendationMatch(delay = 0) {
 const recommendationGuide = $(".recommendation-guide");
 const recommendationGuideCopy = $("#recommendation-guide-copy");
 let recommendationGuideShown = false;
-let recommendationGuideTimers = [];
+let recommendationGuideTimer;
 
 function stopRecommendationGuide() {
-  recommendationGuideTimers.forEach((timer) => clearTimeout(timer));
-  recommendationGuideTimers = [];
+  clearTimeout(recommendationGuideTimer);
   delete recommendationsScreen.dataset.comparisonGuide;
   recommendationGuide.setAttribute("aria-hidden", "true");
 }
@@ -1126,16 +1125,14 @@ function stopRecommendationGuide() {
 function startRecommendationGuide() {
   if (recommendationGuideShown || motionPreference.matches) return false;
   recommendationGuideShown = true;
-  recommendationGuideTimers = [setTimeout(() => {
-    matchReveal.forEach((animation) => animation?.cancel());
-    recommendationsScreen.dataset.comparisonGuide = "personal";
-    recommendationGuide.setAttribute("aria-hidden", "false");
-    recommendationGuideCopy.textContent = "내가 높게 고른 생활 기준일수록 그 색이 넓어져요.";
-  }, 260), setTimeout(() => {
+  const revealDelay = 260;
+  revealRecommendationMatch(revealDelay);
+  recommendationGuideTimer = setTimeout(() => {
     recommendationsScreen.dataset.comparisonGuide = "pair";
+    recommendationGuide.setAttribute("aria-hidden", "false");
     recommendationGuideCopy.textContent = "동네의 생활 지표도 같은 다섯 색으로 보여줘요. 색을 가리키면 항목과 비중을 볼 수 있어요.";
-    revealRecommendationMatch();
-  }, 3260), setTimeout(stopRecommendationGuide, 7460)];
+    recommendationGuideTimer = setTimeout(stopRecommendationGuide, 4200);
+  }, revealDelay);
   return true;
 }
 
