@@ -1567,7 +1567,7 @@ function screenFromUrl() {
 function showScreen(next, focus = true) {
   if (screen === next) return;
   const previous = screen;
-  if (previous === "cover") coverPointerTrail.replaceChildren();
+  if (previous === "cover") clearCoverMotion();
   $("#status").hidden = true;
   if (previous === "result" && next === "directory") resultScroll = window.scrollY;
   if (["cover", "background"].includes(previous) && next === "settings") {
@@ -2149,45 +2149,117 @@ function showNotice(message) {
   statusTimer = setTimeout(() => { status.hidden = true; }, 3000);
 }
 
+const coverMotionLifetime = 960;
+const coverMotionSamples = [];
+const coverMotionInks = spectrumColorStops(equalizerInks.map((ink) => tint(ink, "#141824", .12)));
+const coverMotionStrands = [
+  { width: 1.8, opacity: .86, phase: 0, amplitude: 1 },
+  { width: .9, opacity: .48, phase: Math.PI * .62, amplitude: .58 },
+];
+let coverMotionFrame = 0;
+let coverMotionHead = null;
+
+function clearCoverMotion() {
+  cancelAnimationFrame(coverMotionFrame);
+  coverMotionFrame = 0;
+  coverMotionHead = null;
+  if (!coverMotionSamples.length) return;
+  coverMotionSamples.length = 0;
+  waveDrawing(coverPointerTrail);
+}
+
+function drawCoverMotion(now) {
+  coverMotionFrame = 0;
+  const firstFresh = coverMotionSamples.findIndex(({ time }) => now - time < coverMotionLifetime);
+  coverMotionSamples.splice(0, firstFresh < 0 ? coverMotionSamples.length : firstFresh);
+  const drawing = waveDrawing(coverPointerTrail);
+  if (!drawing || !coverMotionSamples.length) return;
+
+  const { ctx, width } = drawing;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = waveGradient(ctx, 0, width, coverMotionInks);
+  for (const strand of coverMotionStrands) {
+    ctx.lineWidth = strand.width;
+    let previous;
+    let endX, endY;
+    for (const [index, sample] of coverMotionSamples.entries()) {
+      const age = Math.max(0, now - sample.time);
+      const fade = 1 - smoothStep(age / coverMotionLifetime);
+      const tip = smoothStep(clamp((sample.stroke.length - sample.distance) / 26, 0, 1));
+      const phase = sample.distance * .15 - age * .007;
+      const offset = Math.sin(phase + strand.phase) * sample.amplitude * strand.amplitude * tip * (.55 + .45 * fade);
+      const x = sample.x + (sample.normalX ?? 0) * offset;
+      const y = sample.y + (sample.normalY ?? 0) * offset;
+      if (previous?.stroke === sample.stroke) {
+        const last = coverMotionSamples[index + 1]?.stroke !== sample.stroke;
+        const nextX = last ? x : (previous.x + x) / 2;
+        const nextY = last ? y : (previous.y + y) / 2;
+        ctx.globalAlpha = strand.opacity * Math.min(fade, previous.fade);
+        ctx.beginPath();
+        ctx.moveTo(endX, endY);
+        ctx.quadraticCurveTo(previous.x, previous.y, nextX, nextY);
+        ctx.stroke();
+        endX = nextX;
+        endY = nextY;
+      } else {
+        endX = x;
+        endY = y;
+      }
+      previous = { x, y, fade, stroke: sample.stroke };
+    }
+  }
+  ctx.restore();
+  coverMotionFrame = requestAnimationFrame(drawCoverMotion);
+}
+
+function traceCoverMotion(clientX, clientY) {
+  const { left, top } = coverPointerTrail.getBoundingClientRect();
+  const x = clientX - left;
+  const y = clientY - top;
+  const time = performance.now();
+  const from = coverMotionHead;
+  if (!from || time - from.time > 200) {
+    coverMotionHead = { x, y, time, stroke: { length: 0 }, distance: 0, amplitude: 0 };
+    return;
+  }
+
+  const dx = x - from.x;
+  const dy = y - from.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance < 2) return;
+  const normalX = -dy / distance;
+  const normalY = dx / distance;
+  const speed = distance / Math.max(9, time - from.time);
+  const amplitude = clamp(3 + speed * 16, 4, 26);
+  const steps = Math.min(32, Math.ceil(distance / 5));
+  if (from.distance === 0) coverMotionSamples.push(from);
+  from.stroke.length = from.distance + distance;
+  for (let i = 1; i <= steps; i++) {
+    const progress = i / steps;
+    coverMotionSamples.push({
+      x: mix(from.x, x, progress), y: mix(from.y, y, progress), time: mix(from.time, time, progress),
+      stroke: from.stroke, distance: from.distance + distance * progress,
+      normalX: mix(from.normalX ?? normalX, normalX, progress),
+      normalY: mix(from.normalY ?? normalY, normalY, progress),
+      amplitude: mix(from.amplitude, amplitude, progress),
+    });
+  }
+  coverMotionHead = coverMotionSamples.at(-1);
+  if (coverMotionSamples.length > 280) coverMotionSamples.splice(0, coverMotionSamples.length - 280);
+  if (!coverMotionFrame) coverMotionFrame = requestAnimationFrame(drawCoverMotion);
+}
+
 function enableExperienceCursor() {
   const cursor = $(".experience-cursor");
   const mouse = matchMedia("(any-hover: hover) and (any-pointer: fine) and (forced-colors: none)");
-  const waves = categories.map(({ profile }, i) => ({
-    color: tint(equalizerInks[i], "#141824", .11),
-    bars: Array.from({ length: 9 }, (_, bar) => {
-      const height = 10 + 62 * interpolate(profile, bar / 8);
-      return `<i style="--bar-height:${height}%"></i>`;
-    }).join(""),
-  }));
   let scale;
-  let previousStamp;
-  let nextWave = 0;
 
   const hide = () => {
-    previousStamp = null;
+    coverMotionHead = null;
     if (cursor.hidden) return;
     cursor.hidden = true;
     delete document.body.dataset.experienceCursor;
-  };
-  const leaveWave = (x, y) => {
-    const dx = previousStamp ? x - previousStamp.x : 0;
-    const dy = previousStamp ? y - previousStamp.y : 0;
-    const spacing = clamp(window.innerWidth * .024, 18, 32);
-    if (previousStamp && Math.hypot(dx, dy) < spacing) return;
-
-    const { left, top } = coverPointerTrail.getBoundingClientRect();
-    const wave = waves[nextWave];
-    const stamp = document.createElement("span");
-    stamp.className = "cover-trail-stamp";
-    stamp.style.left = `${(x - left) / scale}px`;
-    stamp.style.top = `${(y - top) / scale}px`;
-    stamp.style.color = wave.color;
-    stamp.style.setProperty("--tilt", `${Math.atan2(dy, Math.max(1, Math.abs(dx))) * 11}deg`);
-    stamp.innerHTML = wave.bars;
-    if (coverPointerTrail.childElementCount >= 30) coverPointerTrail.firstElementChild.remove();
-    coverPointerTrail.append(stamp);
-    previousStamp = { x, y };
-    nextWave = (nextWave + 1) % waves.length;
   };
   const track = (event) => {
     const target = event.target;
@@ -2207,24 +2279,23 @@ function enableExperienceCursor() {
       document.body.dataset.experienceCursor = "";
     }
     if (event.type === "pointermove" && !motionPreference.matches && screen === "cover" && coverScreen.contains(target)) {
-      leaveWave(clientX, clientY);
+      traceCoverMotion(clientX, clientY);
     }
   };
 
-  coverPointerTrail.addEventListener("animationend", (event) => event.target.remove());
-  coverScreen.addEventListener("pointerleave", () => { previousStamp = null; });
+  coverScreen.addEventListener("pointerleave", () => { coverMotionHead = null; });
   document.addEventListener("pointerover", track, { passive: true });
   document.addEventListener("pointermove", track, { passive: true });
   document.documentElement.addEventListener("pointerleave", hide);
   document.addEventListener("pointercancel", hide);
   document.addEventListener("keydown", hide);
   window.addEventListener("blur", hide);
-  window.addEventListener("resize", hide);
+  window.addEventListener("resize", () => { hide(); clearCoverMotion(); });
   window.addEventListener("scroll", hide, { passive: true });
-  mouse.addEventListener("change", hide);
+  mouse.addEventListener("change", () => { hide(); clearCoverMotion(); });
   motionPreference.addEventListener("change", () => {
     hide();
-    coverPointerTrail.replaceChildren();
+    clearCoverMotion();
   });
 }
 

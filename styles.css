@@ -368,30 +368,9 @@ body[data-experience-cursor]:not(:has(dialog[open])) :is(.studio-header, .screen
   position: absolute;
   z-index: 0;
   inset: 0;
-  overflow: clip;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
-}
-.cover-trail-stamp {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 5%;
-  width: clamp(23px, 3.15vw, 42px);
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  animation: cover-trail-echo 930ms ease-out both;
-}
-.cover-trail-stamp i {
-  flex: 1;
-  height: var(--bar-height);
-  border-radius: 99px;
-  background: currentColor;
-}
-@keyframes cover-trail-echo {
-  from { opacity: 0; transform: translateY(3px) rotate(var(--tilt)) scale(.52); }
-  22% { opacity: .82; transform: rotate(var(--tilt)) scale(1); }
-  57% { opacity: .68; }
-  to { opacity: 0; transform: translateY(-11px) rotate(var(--tilt)) scale(.75); }
 }
 .cover-wave-touch {
   position: absolute;
