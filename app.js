@@ -2149,13 +2149,9 @@ function showNotice(message) {
   statusTimer = setTimeout(() => { status.hidden = true; }, 3000);
 }
 
-const coverMotionLifetime = 960;
+const coverMotionLifetime = 680;
 const coverMotionSamples = [];
 const coverMotionInks = spectrumColorStops(equalizerInks.map((ink) => tint(ink, "#141824", .12)));
-const coverMotionStrands = [
-  { width: 1.8, opacity: .86, phase: 0, amplitude: 1 },
-  { width: .9, opacity: .48, phase: Math.PI * .62, amplitude: .58 },
-];
 let coverMotionFrame = 0;
 let coverMotionHead = null;
 
@@ -2178,36 +2174,34 @@ function drawCoverMotion(now) {
   const { ctx, width } = drawing;
   ctx.save();
   ctx.lineCap = "round";
+  ctx.lineWidth = 1.8;
   ctx.strokeStyle = waveGradient(ctx, 0, width, coverMotionInks);
-  for (const strand of coverMotionStrands) {
-    ctx.lineWidth = strand.width;
-    let previous;
-    let endX, endY;
-    for (const [index, sample] of coverMotionSamples.entries()) {
-      const age = Math.max(0, now - sample.time);
-      const fade = 1 - smoothStep(age / coverMotionLifetime);
-      const tip = smoothStep(clamp((sample.stroke.length - sample.distance) / 26, 0, 1));
-      const phase = sample.distance * .15 - age * .007;
-      const offset = Math.sin(phase + strand.phase) * sample.amplitude * strand.amplitude * tip * (.55 + .45 * fade);
-      const x = sample.x + (sample.normalX ?? 0) * offset;
-      const y = sample.y + (sample.normalY ?? 0) * offset;
-      if (previous?.stroke === sample.stroke) {
-        const last = coverMotionSamples[index + 1]?.stroke !== sample.stroke;
-        const nextX = last ? x : (previous.x + x) / 2;
-        const nextY = last ? y : (previous.y + y) / 2;
-        ctx.globalAlpha = strand.opacity * Math.min(fade, previous.fade);
-        ctx.beginPath();
-        ctx.moveTo(endX, endY);
-        ctx.quadraticCurveTo(previous.x, previous.y, nextX, nextY);
-        ctx.stroke();
-        endX = nextX;
-        endY = nextY;
-      } else {
-        endX = x;
-        endY = y;
-      }
-      previous = { x, y, fade, stroke: sample.stroke };
+  let previous;
+  let endX, endY;
+  for (const [index, sample] of coverMotionSamples.entries()) {
+    const age = Math.max(0, now - sample.time);
+    const fade = (1 - age / coverMotionLifetime) ** 1.45;
+    const tip = smoothStep(clamp((sample.stroke.length - sample.distance) / 26, 0, 1));
+    const phase = sample.distance * .15 - age * .007;
+    const offset = Math.sin(phase) * sample.amplitude * tip * (.55 + .45 * fade);
+    const x = sample.x + (sample.normalX ?? 0) * offset;
+    const y = sample.y + (sample.normalY ?? 0) * offset;
+    if (previous?.stroke === sample.stroke) {
+      const last = coverMotionSamples[index + 1]?.stroke !== sample.stroke;
+      const nextX = last ? x : (previous.x + x) / 2;
+      const nextY = last ? y : (previous.y + y) / 2;
+      ctx.globalAlpha = .57 * Math.min(fade, previous.fade);
+      ctx.beginPath();
+      ctx.moveTo(endX, endY);
+      ctx.quadraticCurveTo(previous.x, previous.y, nextX, nextY);
+      ctx.stroke();
+      endX = nextX;
+      endY = nextY;
+    } else {
+      endX = x;
+      endY = y;
     }
+    previous = { x, y, fade, stroke: sample.stroke };
   }
   ctx.restore();
   coverMotionFrame = requestAnimationFrame(drawCoverMotion);
