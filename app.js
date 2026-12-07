@@ -214,7 +214,6 @@ function setBudget(value, syncField = true) {
   budgetRange.value = budget;
   budgetRange.setAttribute("aria-valuetext", `${budget}만 원`);
   $("#mine-summary").innerHTML = `월세 예산 <span class="number">${money(budget)}</span>만 원`;
-  $("#rhythm-budget-value").textContent = money(budget);
   budgetIntensity = budgetProgress();
   renderDial();
   scheduleSignalFrame();
@@ -2148,6 +2147,88 @@ function showNotice(message) {
   statusTimer = setTimeout(() => { status.hidden = true; }, 3000);
 }
 
+function enableExperienceCursor() {
+  const cursor = $(".experience-cursor");
+  const ring = $(".cursor-ring", cursor);
+  const dot = $(".cursor-dot", cursor);
+  const mouse = matchMedia("(any-hover: hover) and (any-pointer: fine) and (forced-colors: none)");
+  let x, y, ringX, ringY, scale;
+  let frame = 0;
+  let lastFrame = 0;
+
+  const move = (part, left, top) => {
+    part.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+  };
+  const hide = () => {
+    if (cursor.hidden) return;
+    cursor.hidden = true;
+    delete document.body.dataset.experienceCursor;
+    cancelAnimationFrame(frame);
+    frame = lastFrame = 0;
+  };
+  const follow = (now) => {
+    const elapsed = lastFrame ? Math.min(40, now - lastFrame) : 16;
+    const approach = 1 - Math.exp(-elapsed / 70);
+    lastFrame = now;
+    ringX = mix(ringX, x, approach);
+    ringY = mix(ringY, y, approach);
+    if (Math.hypot(x - ringX, y - ringY) < .5) {
+      move(ring, x, y);
+      ringX = x;
+      ringY = y;
+      frame = lastFrame = 0;
+      return;
+    }
+    move(ring, ringX, ringY);
+    frame = requestAnimationFrame(follow);
+  };
+  const track = (event) => {
+    const target = event.target;
+    if (event.pointerType !== "mouse" || !mouse.matches || !(target instanceof Element) ||
+        !target.closest(".screen, .studio-header") ||
+        target.closest("dialog, select, textarea, input:not([type=range]), [contenteditable]")) {
+      hide();
+      return;
+    }
+
+    const entering = cursor.hidden;
+    if (entering) scale = siteScale();
+    x = event.clientX / scale;
+    y = event.clientY / scale;
+    move(dot, x, y);
+    if (entering || motionPreference.matches) {
+      ringX = x;
+      ringY = y;
+      move(ring, x, y);
+    } else if (!frame) {
+      frame = requestAnimationFrame(follow);
+    }
+
+    const readout = target.closest("[data-tone-source]") ? toneWeightReadout :
+      target.closest(".color-composite") ? differenceReadout : null;
+    const color = readout && !readout.hidden ? readout.style.getPropertyValue("--readout-ink") :
+      target.closest(".weight")?.style.getPropertyValue("--slider-ink");
+    cursor.style.color = color || "";
+    cursor.toggleAttribute("data-interactive", Boolean(target.closest("button:not(:disabled), a[href], .weight-slider, .dial-hit")));
+    if (entering) {
+      cursor.hidden = false;
+      document.body.dataset.experienceCursor = "";
+    }
+  };
+
+  document.addEventListener("pointerover", track, { passive: true });
+  document.addEventListener("pointermove", track, { passive: true });
+  document.documentElement.addEventListener("pointerleave", hide);
+  document.addEventListener("pointercancel", hide);
+  document.addEventListener("keydown", hide);
+  window.addEventListener("blur", hide);
+  window.addEventListener("resize", hide);
+  window.addEventListener("scroll", hide, { passive: true });
+  mouse.addEventListener("change", hide);
+  motionPreference.addEventListener("change", hide);
+}
+
+enableExperienceCursor();
 setBudget(defaultBudget);
 updateWeights();
 showScreen(screenFromUrl(), false);

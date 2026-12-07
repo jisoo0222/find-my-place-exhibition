@@ -84,6 +84,37 @@ img { display: block; }
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.experience-cursor {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  color: #141824;
+  pointer-events: none;
+}
+body:has(dialog[open]) > .experience-cursor { display: none; }
+body[data-experience-cursor]:not(:has(dialog[open])) :is(.studio-header, .screen),
+body[data-experience-cursor]:not(:has(dialog[open])) :is(.studio-header, .screen) * { cursor: none !important; }
+.experience-cursor span { position: absolute; inset: 0 auto auto 0; transition-property: none; }
+.experience-cursor span::before {
+  content: "";
+  display: block;
+  border-radius: 50%;
+  translate: -50% -50%;
+}
+.cursor-dot::before {
+  width: 8px;
+  height: 8px;
+  border: 1px solid #fff;
+  background: #141824;
+}
+.cursor-ring::before {
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid currentColor;
+  box-shadow: 0 0 0 1px #ffffffa6;
+  transition: scale 140ms ease-out, border-color 90ms linear;
+}
+.experience-cursor[data-interactive] .cursor-ring::before { scale: 1.28; }
 .page-inner { width: min(calc(100% - 2 * var(--gutter)), var(--page-max)); margin-inline: auto; }
 .screen {
   position: relative;
@@ -639,9 +670,9 @@ body[data-screen="settings"] :is(.studio-header, .budget-screen .page-heading, .
 }
 
 .rhythm { overflow: clip; }
-.rhythm :is(.page-heading, .rhythm-budget, .rhythm-actions, .weight),
+.rhythm :is(.page-heading, .rhythm-actions, .weight),
 body[data-screen="rhythm"] > .studio-header { transition: opacity 240ms ease-out; }
-.rhythm[data-equalizer-demo] :is(.page-heading, .rhythm-budget, .rhythm-actions, .weight:not([data-demo-channel])),
+.rhythm[data-equalizer-demo] :is(.page-heading, .rhythm-actions, .weight:not([data-demo-channel])),
 body[data-screen="rhythm"]:has(.rhythm[data-equalizer-demo]) > .studio-header { opacity: .24; }
 .rhythm[data-equalizer-demo] .weight-thumb, .rhythm[data-equalizer-demo] .weight-track i { transition: none; }
 .rhythm[data-equalizer-demo] .weight[data-demo-channel] .weight-thumb {
@@ -692,22 +723,6 @@ body[data-screen="rhythm"]:has(.rhythm[data-equalizer-demo]) > .studio-header { 
   gap: calc(14 * var(--u));
   min-width: 0;
 }
-.rhythm-budget {
-  display: inline-flex;
-  align-self: flex-start;
-  align-items: baseline;
-  gap: calc(12 * var(--u));
-  min-height: 42px;
-  margin-top: calc(24 * var(--u));
-  padding: 7px calc(17 * var(--u));
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: white;
-  font-size: max(12px, calc(16 * var(--u)));
-}
-.rhythm-budget:hover { border-color: var(--ink); }
-.rhythm-budget strong { margin-right: .18em; font: 400 max(19px, calc(28 * var(--u))) / 1 var(--numbers); }
-.rhythm-budget .edit-mark { color: var(--muted); }
 .tone-preview {
   display: flex;
   flex: 1;
@@ -1693,7 +1708,6 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
     grid-template-rows: auto minmax(0, 1fr) auto;
     gap: 16px;
   }
-  .rhythm-budget { gap: 8px; margin-top: 12px; }
   .tone-preview { flex: none; margin-top: 10px; }
   .tone-preview .tone-art { flex: none; height: clamp(88px, 24vw, 175px); min-height: 0; }
   .rhythm-wave {
@@ -1848,7 +1862,6 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
     gap: 8px clamp(10px, 3vw, 28px);
   }
   .rhythm .display-title { font-size: clamp(30px, 12svh, 54px); }
-  .rhythm-budget { min-height: 30px; margin-top: 6px; padding-block: 4px; }
   .tone-preview { flex: none; margin-top: 8px; }
   .tone-preview .tone-art { flex: none; height: clamp(56px, 23svh, 95px); min-height: 0; }
   .tone-preview figcaption { min-height: 0; padding-block: 5px; }
@@ -1893,6 +1906,7 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+  .cursor-ring { display: none; }
   .cover-signal, .intro-heading, .intro-summary { animation: none; }
   .background-content :is(h1, p, .background-actions) { animation: none; }
   :is(.cover, .opening-background) .cover-signal[data-beat] img { visibility: visible; }
