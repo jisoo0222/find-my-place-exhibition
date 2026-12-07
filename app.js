@@ -2179,15 +2179,11 @@ function drawCoverMotion(now) {
   let previous;
   let endX, endY;
   for (const [index, sample] of coverMotionSamples.entries()) {
-    const age = Math.max(0, now - sample.time);
+    const { x, y, time, stroke } = sample;
+    const age = Math.max(0, now - time);
     const fade = (1 - age / coverMotionLifetime) ** 1.45;
-    const tip = smoothStep(clamp((sample.stroke.length - sample.distance) / 26, 0, 1));
-    const phase = sample.distance * .15 - age * .007;
-    const offset = Math.sin(phase) * sample.amplitude * tip * (.55 + .45 * fade);
-    const x = sample.x + (sample.normalX ?? 0) * offset;
-    const y = sample.y + (sample.normalY ?? 0) * offset;
-    if (previous?.stroke === sample.stroke) {
-      const last = coverMotionSamples[index + 1]?.stroke !== sample.stroke;
+    if (previous?.stroke === stroke) {
+      const last = coverMotionSamples[index + 1]?.stroke !== stroke;
       const nextX = last ? x : (previous.x + x) / 2;
       const nextY = last ? y : (previous.y + y) / 2;
       ctx.globalAlpha = .57 * Math.min(fade, previous.fade);
@@ -2201,7 +2197,7 @@ function drawCoverMotion(now) {
       endX = x;
       endY = y;
     }
-    previous = { x, y, fade, stroke: sample.stroke };
+    previous = { x, y, fade, stroke };
   }
   ctx.restore();
   coverMotionFrame = requestAnimationFrame(drawCoverMotion);
@@ -2214,29 +2210,19 @@ function traceCoverMotion(clientX, clientY) {
   const time = performance.now();
   const from = coverMotionHead;
   if (!from || time - from.time > 200) {
-    coverMotionHead = { x, y, time, stroke: { length: 0 }, distance: 0, amplitude: 0 };
+    coverMotionHead = { x, y, time, stroke: Symbol() };
     return;
   }
 
-  const dx = x - from.x;
-  const dy = y - from.y;
-  const distance = Math.hypot(dx, dy);
+  const distance = Math.hypot(x - from.x, y - from.y);
   if (distance < 2) return;
-  const normalX = -dy / distance;
-  const normalY = dx / distance;
-  const speed = distance / Math.max(9, time - from.time);
-  const amplitude = clamp(3 + speed * 16, 4, 26);
   const steps = Math.min(32, Math.ceil(distance / 5));
-  if (from.distance === 0) coverMotionSamples.push(from);
-  from.stroke.length = from.distance + distance;
+  if (coverMotionSamples.at(-1) !== from) coverMotionSamples.push(from);
   for (let i = 1; i <= steps; i++) {
     const progress = i / steps;
     coverMotionSamples.push({
       x: mix(from.x, x, progress), y: mix(from.y, y, progress), time: mix(from.time, time, progress),
-      stroke: from.stroke, distance: from.distance + distance * progress,
-      normalX: mix(from.normalX ?? normalX, normalX, progress),
-      normalY: mix(from.normalY ?? normalY, normalY, progress),
-      amplitude: mix(from.amplitude, amplitude, progress),
+      stroke: from.stroke,
     });
   }
   coverMotionHead = coverMotionSamples.at(-1);
