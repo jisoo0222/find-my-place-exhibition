@@ -88,14 +88,28 @@ img { display: block; }
   position: fixed;
   z-index: 5;
   inset: 0 auto auto 0;
-  width: 8px;
-  height: 8px;
-  border: 1px solid #fff;
-  border-radius: 50%;
-  background: #141824;
-  translate: -50% -50%;
+  width: 22px;
+  height: 24px;
+  translate: -1px -1px;
+  filter: drop-shadow(0 1px 1.5px #14182460);
   transition-property: none;
   pointer-events: none;
+}
+.experience-cursor::before, .experience-cursor::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.experience-cursor::before {
+  background: #fff;
+  clip-path: polygon(5% 4%, 94% 54%, 58% 63%, 43% 94%);
+}
+.experience-cursor::after {
+  background: linear-gradient(142deg, #171d2a 55%, #47546b 55%);
+  clip-path: polygon(15% 15%, 81% 52%, 52% 58%, 44% 83%);
+}
+.experience-cursor[data-action]::after {
+  background: linear-gradient(142deg, #243c67 55%, #617eb1 55%);
 }
 body:has(dialog[open]) > .experience-cursor { display: none; }
 body[data-experience-cursor]:not(:has(dialog[open])) :is(.studio-header, .screen),
@@ -364,14 +378,6 @@ body[data-experience-cursor]:not(:has(dialog[open])) :is(.studio-header, .screen
 .cover-content .button { margin-top: clamp(10px, calc(22 * var(--cover-u)), 24px); pointer-events: auto; }
 .cover[data-wave-ripple] .cover-visual { filter: saturate(1.06); }
 .cover .cover-visual { z-index: 0; transition: filter 280ms ease-out; }
-.cover-pointer-trail {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
 .cover-wave-touch {
   position: absolute;
   inset: calc(var(--opening-wave-axis) - clamp(78px, 24svh, 220px)) 0 auto;
@@ -1899,7 +1905,6 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
-  .cover-pointer-trail { display: none; }
   .cover-signal, .intro-heading, .intro-summary { animation: none; }
   .background-content :is(h1, p, .background-actions) { animation: none; }
   :is(.cover, .opening-background) .cover-signal[data-beat] img { visibility: visible; }
