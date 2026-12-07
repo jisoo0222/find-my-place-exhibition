@@ -73,7 +73,7 @@ const introPalette = $("#intro-palette");
 const introPeaks = [.1276, .3047, .5026, .6953, .8776];
 let previewStarted = 0;
 let previewLevels = categories.map(() => 0);
-let introCarryWidth = 0;
+let introBudgetFrame = null;
 introPalette.innerHTML = categories.map(({ label, colors }, i) => {
   const offset = (introPeaks[i] * categories.length - i - .5) * 100;
   return `<li style="--gradient:${gradient(colors)};--palette-shift:${offset}%">
@@ -430,7 +430,7 @@ Object.values(openingWaves).forEach((canvas) => signalVisibility.observe(canvas)
 
 function shouldRenderSignal() {
   return !document.hidden && (introHandoff || screen === "settings" || screen === "rhythm" ||
-    ((openingArt || (screen === "intro" && introCarryWidth)) &&
+    ((openingArt || (screen === "intro" && introBudgetFrame)) &&
       visibleSignalCanvases.has(openingWaves[screen]) && (screen === "intro" || !motionPreference.matches)));
 }
 
@@ -554,23 +554,23 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches, for
   const width = canvas.clientWidth * zoom;
   const height = canvas.clientHeight * zoom;
   if (!width || !height) return;
-  const maxResolution = Math.min(2, Math.sqrt(3_200_000 / (width * height)));
-  sizeWaveCanvas(canvas, width, height, maxResolution);
+  const carried = canvas === openingWaves.intro ? introBudgetFrame?.canvas : null;
+  if (carried) {
+    if (canvas.width !== carried.width) canvas.width = carried.width;
+    if (canvas.height !== carried.height) canvas.height = carried.height;
+  } else {
+    const maxResolution = Math.min(2, Math.sqrt(3_200_000 / (width * height)));
+    sizeWaveCanvas(canvas, width, height, maxResolution);
+  }
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
   const { width: pixels, height: rows } = canvas;
   const bands = Math.min(pixels, openingWaveBands);
-  if (canvas === openingWaves.intro && introCarryWidth) {
+  if (carried) {
     advanceRhythmPreview(now, animate);
     ctx.clearRect(0, 0, pixels, rows);
-    const settle = animate ? smoothStep(clamp((now - previewStarted) / 850, 0, 1)) : 0;
-    for (let i = 0; i < bands; i++) {
-      const position = i / bands;
-      const height = rows * (1 + settle * .10 * travelingWave(position, now / 1800));
-      ctx.drawImage(budgetCanvas, introCarryWidth * position, 0, introCarryWidth / bands, budgetCanvas.height,
-        pixels * position, (rows - height) / 2, pixels / bands, height);
-    }
+    ctx.drawImage(carried, 0, 0);
     paintPreviewColors(ctx, pixels, rows);
     canvas.parentElement.toggleAttribute("data-beat", true);
     return;
@@ -662,7 +662,8 @@ function renderSignalFrame(now) {
   const openingWave = openingWaves[screen];
   if (openingWave) {
     renderOpeningWave(openingWave, now);
-    if (!motionPreference.matches) scheduleSignalFrame();
+    const carriedWaveSettled = screen === "intro" && introBudgetFrame && previewLevels.every((level) => level === 1);
+    if (!motionPreference.matches && !carriedWaveSettled) scheduleSignalFrame();
     return;
   }
   const animate = !motionPreference.matches;
@@ -689,6 +690,8 @@ function budgetWaveGeometry(width) {
   const span = width < 420 ? .954 : .9;
   return { span, count: Math.max(26, Math.round(width * span / 9.6)) };
 }
+
+const budgetWaveFill = (width) => width < 420 ? .96 : .91;
 
 function budgetWaveGain(intensity) {
   return .11 + .85 * intensity ** .8;
@@ -731,7 +734,7 @@ function paintBudgetWave(drawing, phase, intensity, join = null) {
   }
 
   const { ctx, height } = drawing;
-  const width = drawing.width * (drawing.width < 420 ? .96 : .91);
+  const width = drawing.width * budgetWaveFill(drawing.width);
   const fullHeight = height * budgetWaveGain(intensity);
   const animated = !motionPreference.matches;
   const bands = 128;
@@ -765,9 +768,12 @@ function paintBudgetWave(drawing, phase, intensity, join = null) {
   }
 }
 
+let lastBudgetFrame;
 function renderBudgetWave(phase, intensity = budgetIntensity) {
   const drawing = waveDrawing(budgetCanvas);
-  if (drawing) paintBudgetWave(drawing, phase, intensity);
+  if (!drawing) return;
+  paintBudgetWave(drawing, phase, intensity);
+  lastBudgetFrame = { width: drawing.width, height: drawing.height, intensity };
 }
 
 function paintRhythmWave({ ctx, width, height }, elapsed, animate, weights = shares, handoff) {
@@ -1576,11 +1582,19 @@ function showScreen(next, focus = true) {
   }
   screen = next;
   if (next === "intro") {
-    introCarryWidth = 0;
-    introScreen.style.removeProperty("--intro-ink-depth");
+    if (introBudgetFrame?.budget !== budget) introBudgetFrame = null;
+    introScreen.toggleAttribute("data-carried-wave", Boolean(introBudgetFrame));
+    if (introBudgetFrame) {
+      const { width, height } = introBudgetFrame.from;
+      introScreen.style.setProperty("--intro-carried-width", `calc(${width}px / var(--site-scale))`);
+      introScreen.style.setProperty("--intro-carried-height", `calc(${height}px / var(--site-scale))`);
+    } else {
+      introScreen.style.removeProperty("--intro-carried-width");
+      introScreen.style.removeProperty("--intro-carried-height");
+    }
     previewStarted = performance.now();
     previewLevels.fill(0);
-    introPalette.toggleAttribute("data-revealing", Boolean(openingArt) && !motionPreference.matches);
+    introPalette.toggleAttribute("data-revealing", Boolean(openingArt || introBudgetFrame) && !motionPreference.matches);
     paletteItems.forEach((item) => item.removeAttribute("data-revealed"));
   }
   document.body.dataset.screen = next;
@@ -1745,23 +1759,72 @@ function finishBudgetHandoff(reveal = false) {
   }
 }
 
-function carryBudgetToIntro() {
-  renderBudgetWave(signalPhase);
+function captureBudgetWave() {
   const source = budgetCanvas.getBoundingClientRect();
-  const fill = source.width < 420 ? .96 : .91;
-  const from = { left: source.left, top: source.top, width: source.width * fill, height: source.height };
-  introScreen.dataset.budgetFlight = "";
+  if (!source.width || !source.height) return null;
+  const layout = budgetCanvas.parentElement.getBoundingClientRect();
+  if (!lastBudgetFrame || lastBudgetFrame.intensity !== budgetIntensity || Math.abs(lastBudgetFrame.width - layout.width) > 1 ||
+      Math.abs(lastBudgetFrame.height - layout.height) > 1) {
+    renderBudgetWave(motionPreference.matches ? .17 : signalPhase);
+  }
+
+  const pixelWidth = Math.round(budgetCanvas.width * budgetWaveFill(lastBudgetFrame?.width ?? layout.width));
+  const pixelHeight = budgetCanvas.height;
+  const context = budgetCanvas.getContext("2d");
+  if (!context || !pixelWidth || !pixelHeight) return null;
+  const pixels = context.getImageData(0, 0, pixelWidth, pixelHeight).data;
+  const rowHasInk = (row) => {
+    const offset = row * pixelWidth * 4;
+    for (let alpha = offset + 3; alpha < offset + pixelWidth * 4; alpha += 4) {
+      if (pixels[alpha] > 4) return true;
+    }
+    return false;
+  };
+  let top = 0;
+  let bottom = pixelHeight - 1;
+  while (top <= bottom && !rowHasInk(top)) top++;
+  if (top > bottom) return null;
+  while (!rowHasInk(bottom)) bottom--;
+  top = Math.max(0, top - 2);
+  bottom = Math.min(pixelHeight - 1, bottom + 2);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = pixelWidth;
+  canvas.height = bottom - top + 1;
+  const copy = canvas.getContext("2d");
+  if (!copy) return null;
+  copy.drawImage(budgetCanvas, 0, top, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+  const from = {
+    left: source.left,
+    top: source.top + top * source.height / pixelHeight,
+    width: canvas.width * source.width / budgetCanvas.width,
+    height: canvas.height * source.height / pixelHeight,
+  };
+  return { budget, canvas, from };
+}
+
+function carryBudgetToIntro() {
+  if (!introBudgetFrame) {
+    showScreen("intro");
+    return;
+  }
+  const animate = !motionPreference.matches;
+  if (animate) introScreen.dataset.budgetFlight = "";
   showScreen("intro", false);
-  introScreen.style.setProperty("--intro-ink-depth", Math.min(.59, .67 * budgetWaveGain(budgetIntensity)));
   window.scrollTo(0, 0);
+  if (!animate) {
+    renderOpeningWave(openingWaves.intro, performance.now(), false, true);
+    revealScreen(introScreen, []);
+    return;
+  }
   const to = openingWaves.intro.getBoundingClientRect();
   introScreen.inert = true;
-  introCarryWidth = budgetCanvas.width * fill;
   coverFlowWave.hidden = false;
   const { width, height } = coverFlowWave.getBoundingClientRect();
   sizeWaveCanvas(coverFlowWave, width, height, Math.min(2, Math.sqrt(3_200_000 / (width * height))));
-  introHandoff = { from, to, width, height, start: performance.now() };
+  introHandoff = { from: introBudgetFrame.from, to, width, height, start: performance.now() };
   renderIntroHandoff(introHandoff.start);
+  scheduleSignalFrame();
 }
 
 function renderIntroHandoff(now) {
@@ -1773,7 +1836,7 @@ function renderIntroHandoff(now) {
   }
   const drawing = clearWave(coverFlowWave, width, height);
   const travel = smoothStep(progress);
-  if (drawing) drawing.ctx.drawImage(budgetCanvas, 0, 0, introCarryWidth, budgetCanvas.height,
+  if (drawing) drawing.ctx.drawImage(introBudgetFrame.canvas,
     mix(from.left, to.left, travel), mix(from.top, to.top, travel),
     mix(from.width, to.width, travel), mix(from.height, to.height, travel));
 }
@@ -1792,7 +1855,7 @@ function finishIntroHandoff(reveal = false) {
 function carryRhythmToEqualizer() {
   const fromIntro = screen === "intro";
   const sourceCanvas = fromIntro ? openingWaves.intro : budgetCanvas;
-  if (fromIntro && !sourceCanvas.parentElement.hasAttribute("data-beat") && (openingArt || introCarryWidth)) {
+  if (fromIntro && !sourceCanvas.parentElement.hasAttribute("data-beat") && (openingArt || introBudgetFrame)) {
     renderOpeningWave(sourceCanvas, performance.now(), true, true);
   }
   const from = sourceCanvas.getBoundingClientRect();
@@ -1999,7 +2062,7 @@ function moveWaveBetween(from, to) {
 function paintScreenWave(name) {
   if (name === "settings") renderBudgetWave(signalPhase);
   else if (name === "rhythm") renderRhythmWave(0, !motionPreference.matches);
-  else if (openingArt && openingWaves[name]) {
+  else if (openingWaves[name] && (openingArt || (name === "intro" && introBudgetFrame))) {
     renderOpeningWave(openingWaves[name], performance.now(), !motionPreference.matches, true);
   }
 }
@@ -2024,6 +2087,7 @@ function navigate(next, updateUrl = false) {
   coverRipples = [];
   coverScreen.removeAttribute("data-wave-ripple");
   finishHandoffs(false);
+  if (screen === "settings" && next === "intro") introBudgetFrame = captureBudgetWave();
   screenEntrance?.cancel();
   screenWaveEntrance?.cancel();
   const root = document.documentElement;
@@ -2042,7 +2106,7 @@ function navigate(next, updateUrl = false) {
     carryOpeningToBudget(sourceWave);
     return;
   }
-  if (screen === "settings" && next === "intro" && !motionPreference.matches) {
+  if (screen === "settings" && next === "intro") {
     carryBudgetToIntro();
     return;
   }

@@ -473,7 +473,11 @@ body[data-experience-cursor]:not(:has(dialog[open])) :is(.studio-header, .screen
   font-size: max(14px, calc(21 * var(--u)));
   line-height: 1.65;
 }
-.intro-summary { width: min(100%, 1200px); margin-top: clamp(3px, .75svh, 8px); }
+.intro-summary {
+  width: min(100%, var(--intro-carried-width, 1200px));
+  margin-top: clamp(3px, .75svh, 8px);
+  container: intro-summary / inline-size;
+}
 .intro-palette {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -482,11 +486,17 @@ body[data-experience-cursor]:not(:has(dialog[open])) :is(.studio-header, .screen
   list-style: none;
 }
 .intro-palette li {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
   min-width: 0;
   translate: var(--palette-shift) 0;
   transition: opacity 460ms ease-out;
 }
 .intro-palette[data-revealing] li:not([data-revealed]) { visibility: hidden; opacity: 0; }
+@container intro-summary (max-width: 285px) {
+  .intro-palette li:nth-child(even) { margin-top: 1em; }
+}
 .palette-label {
   display: inline-flex;
   align-items: center;
@@ -505,9 +515,9 @@ body[data-experience-cursor]:not(:has(dialog[open])) :is(.studio-header, .screen
 .intro-wave {
   --intro-wave-height: clamp(90px, 25svh, 266px);
   position: relative;
-  width: min(100%, 1200px);
-  height: var(--intro-wave-height);
-  margin-bottom: calc((var(--intro-ink-depth, .44) - .5) * var(--intro-wave-height));
+  width: min(100%, var(--intro-carried-width, 1200px));
+  height: var(--intro-carried-height, var(--intro-wave-height));
+  margin-bottom: calc(-.06 * var(--intro-wave-height));
   pointer-events: none;
 }
 .intro-wave .cover-signal {
@@ -515,6 +525,8 @@ body[data-experience-cursor]:not(:has(dialog[open])) :is(.studio-header, .screen
   top: 50%;
   width: 100%;
 }
+.rhythm-intro[data-carried-wave] .intro-wave { margin-bottom: 0; }
+.rhythm-intro[data-carried-wave] .opening-wave-canvas { height: var(--intro-carried-height); }
 .intro-wave .cover-signal img { filter: grayscale(.82); }
 .rhythm-intro[data-budget-flight] :is(.intro-heading, .intro-summary, .intro-wave) {
   visibility: hidden;
