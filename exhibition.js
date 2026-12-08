@@ -44,10 +44,10 @@ if (!reducedExhibitMotion.matches) {
   }, { rootMargin: "0px 0px -24px 0px" });
 
   const highlights = exhibition.querySelectorAll(
-    ".exhibit-cover-copy, .exhibit-heading, .exhibit-conversation figure, .exhibit-section > figure, " +
+    ".exhibit-heading, .exhibit-conversation figure, .exhibit-section > figure, " +
     ".exhibit-research-grid > :not(.exhibit-comparison-arrow), .exhibit-criteria-content > figure, .exhibit-criteria-summary > figure, " +
     ".exhibit-monitor, .exhibit-visuals > section, .exhibit-steps > section > figure, " +
-    ".exhibit-deep > .exhibit-steps > figure, .exhibit-result-body > *, .exhibit-footer > p"
+    ".exhibit-deep > .exhibit-steps > figure, .exhibit-result-body > *, .exhibit-footer-copy"
   );
   for (const highlight of highlights) {
     highlight.dataset.exhibitReveal = "waiting";

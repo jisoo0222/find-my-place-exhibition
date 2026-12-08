@@ -7,12 +7,12 @@
   <title>Find My Place</title>
   <meta name="description" content="나와 같은 리듬의 서울을 찾는 인터랙티브 프로젝트, Find My Place의 체험과 디자인 과정.">
   <link rel="stylesheet" href="styles.css?v=center-cover">
-  <link rel="stylesheet" href="exhibition.css?v=cover-type">
+  <link rel="stylesheet" href="exhibition.css?v=exhibit-opening">
   <link rel="stylesheet" href="assets/exhibition/illustrations.css?v=exhibit-refresh">
   <script src="district-data.js" defer></script>
   <script src="app.js?v=center-cover" defer></script>
-  <script src="assets/exhibition/illustrations.js?v=exhibit-refresh" defer></script>
-  <script src="exhibition.js?v=exhibit-refresh" defer></script>
+  <script src="assets/exhibition/illustrations.js?v=exhibit-opening" defer></script>
+  <script src="exhibition.js?v=exhibit-opening" defer></script>
 </head>
 <body data-screen="cover">
   <header class="studio-header" hidden>
@@ -306,19 +306,8 @@
       </dialog>
     </section>
     <p class="status" id="status" role="status" hidden></p>
-    <article class="exhibition" aria-labelledby="project-title">
+    <article class="exhibition" aria-label="Find My Place 전시 소개">
       <div class="exhibit-reading-progress" aria-hidden="true"></div>
-      <header class="exhibit-cover">
-        <div class="exhibit-art exhibit-cover-wave" data-illustration="cover" aria-hidden="true"></div>
-        <div class="exhibit-art exhibit-cover-wave exhibit-cover-reflection" data-illustration="coverReflection" aria-hidden="true"></div>
-        <p class="exhibit-course" lang="en">Data Visualization and Information Design</p>
-        <div class="exhibit-cover-copy">
-          <h2 id="project-title" lang="en"><span>Find</span> <span>My</span> <span>Place</span></h2>
-          <p><strong>나와 같은 리듬의 서울을 찾다.</strong></p>
-          <p>다섯 가지 선호를 조율해 나와 어울리는 자치구를 찾아보세요.</p>
-        </div>
-        <p class="exhibit-credits">팀원 권지수, 백해미, 이정하, 최서희</p>
-      </header>
       <div class="exhibit-conversation">
         <figure class="exhibit-art exhibit-wide" data-illustration="conversation" aria-label="집을 구할 때 맞닥뜨리는 여러 생활 조건"></figure>
       </div>
@@ -496,7 +485,11 @@
       </section>
       <footer class="exhibit-footer">
         <div class="exhibit-art exhibit-footer-wave" data-illustration="footerWave" aria-hidden="true"></div>
-        <p lang="en">Thank you for watching!</p>
+        <div class="exhibit-footer-copy">
+          <p class="exhibit-thanks" lang="en">Thank you for watching!</p>
+          <p class="exhibit-course" lang="en">Data Visualization and Information Design</p>
+          <p class="exhibit-credits">팀원 권지수, 백해미, 이정하, 최서희</p>
+        </div>
       </footer>
     </article>
   </main>

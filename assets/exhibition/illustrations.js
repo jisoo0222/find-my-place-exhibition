@@ -1,19 +1,5 @@
 // Artwork from the exhibition design. The page layout is authored in index.html and exhibition.css.
 const exhibitionIllustrations = {
-  "cover": {
-    "x": 0,
-    "y": -210.5703125,
-    "width": 1920,
-    "height": 938.9490966796875,
-    "html": "<div style=\"position:absolute;left:0px;top:-210.5703125px;width:1920px;height:938.9490966796875px\"><div class=\"relative size-full\" data-node-id=\"1542:2961\" data-name=\"표지 파동 · 다섯 가지 주파수\"><img loading=\"lazy\" decoding=\"async\" alt=\"\" class=\"absolute block inset-0 max-w-none size-full\" src=\"assets/exhibition/a29d97a437dd.svg\"/></div></div>"
-  },
-  "coverReflection": {
-    "x": 0,
-    "y": 1667.326171875,
-    "width": 1920.0003662109375,
-    "height": 938.9490356445312,
-    "html": "<div style=\"position:absolute;left:0px;top:1667.326171875px;width:1920.0003662109375px;height:938.9490356445312px\"><div class=\"relative size-full\" data-node-id=\"1542:5224\" data-name=\"표지 파동 · 다섯 가지 주파수\"><img loading=\"lazy\" decoding=\"async\" alt=\"\" class=\"absolute block inset-0 max-w-none size-full\" src=\"assets/exhibition/2afbcf433ddb.svg\"/></div></div>"
-  },
   "conversation": {
     "x": 0,
     "y": 2110,
