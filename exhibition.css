@@ -86,13 +86,14 @@
 .exhibit-cover-copy { align-self: center; }
 .exhibit-cover-copy h2,
 .exhibit-monitor-title {
-  font: 400 clamp(48px, 8.1vw, 158px) / 1.12 var(--numbers);
+  font: 600 clamp(48px, 8.1vw, 158px) / 1.12 Pretendard, sans-serif;
   letter-spacing: -.04em;
 }
-.exhibit-cover-copy h2 { word-spacing: .17em; }
+.exhibit-cover-copy h2 { word-spacing: .08em; }
 .exhibit-cover-copy p { font-size: clamp(15px, 1.55vw, 24px); line-height: 1.5; }
 .exhibit-cover-copy p:first-of-type { margin: clamp(12px, 1.6vw, 32px) 0 5px; font-size: clamp(19px, 2vw, 36px); }
 .exhibit-course, .exhibit-credits { font-size: clamp(13px, 1.15vw, 20px); }
+.exhibit-credits { font-family: Pretendard, sans-serif; }
 .exhibit-conversation {
   padding-top: clamp(48px, 16vw, 350px);
   background: linear-gradient(180deg, var(--exhibit-paper), var(--exhibit-ink) clamp(100px, 18vw, 390px));

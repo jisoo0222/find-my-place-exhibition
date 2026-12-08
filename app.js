@@ -1,3 +1,13 @@
+// Older engines also zoom viewport units and pointer geometry, which the wave transitions share.
+const scaleProbe = document.createElement("div");
+scaleProbe.style.cssText = "position:fixed;visibility:hidden;width:100px;height:20vh;zoom:.75";
+document.body.append(scaleProbe);
+const scaleBounds = scaleProbe.getBoundingClientRect();
+if (Math.abs(scaleBounds.width - 75) < 1 && Math.abs(scaleBounds.height - innerHeight * .15) < 1) {
+  document.documentElement.dataset.layoutZoom = "";
+}
+scaleProbe.remove();
+
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
