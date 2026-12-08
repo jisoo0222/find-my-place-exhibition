@@ -45,9 +45,9 @@ if (!reducedExhibitMotion.matches) {
 
   const highlights = exhibition.querySelectorAll(
     ".exhibit-cover-copy, .exhibit-heading, .exhibit-conversation figure, .exhibit-section > figure, " +
-    ".exhibit-research-grid > *, .exhibit-criteria-content > figure, .exhibit-criteria-summary > figure, " +
+    ".exhibit-research-grid > :not(.exhibit-comparison-arrow), .exhibit-criteria-content > figure, .exhibit-criteria-summary > figure, " +
     ".exhibit-monitor, .exhibit-visuals > section, .exhibit-steps > section > figure, " +
-    ".exhibit-deep > .exhibit-steps > figure, .exhibit-result > figure, .exhibit-footer > p"
+    ".exhibit-deep > .exhibit-steps > figure, .exhibit-result-body > *, .exhibit-footer > p"
   );
   for (const highlight of highlights) {
     highlight.dataset.exhibitReveal = "waiting";

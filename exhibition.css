@@ -3,6 +3,8 @@
   --exhibit-ink: #141824;
   --exhibit-paper: #f7f8fb;
   --exhibit-panel: #f0f2f7;
+  --exhibit-serif: "Eulyoo1945", "Eulyoo1945 Regular", var(--serif-ko);
+  --exhibit-width: calc(100vw / var(--site-scale));
   --exhibit-pad: clamp(16px, 4.5vw, 80px);
   --exhibit-space: clamp(64px, 8vw, 145px);
   background: var(--exhibit-paper);
@@ -87,6 +89,7 @@
   font: 400 clamp(48px, 8.1vw, 158px) / 1.12 var(--numbers);
   letter-spacing: -.04em;
 }
+.exhibit-cover-copy h2 { word-spacing: .17em; }
 .exhibit-cover-copy p { font-size: clamp(15px, 1.55vw, 24px); line-height: 1.5; }
 .exhibit-cover-copy p:first-of-type { margin: clamp(12px, 1.6vw, 32px) 0 5px; font-size: clamp(19px, 2vw, 36px); }
 .exhibit-course, .exhibit-credits { font-size: clamp(13px, 1.15vw, 20px); }
@@ -105,14 +108,18 @@
 .exhibit-heading :is(h2, h3),
 .exhibit-criteria h2 {
   margin-bottom: clamp(12px, 1.9vw, 34px);
+  font-family: var(--exhibit-serif);
   font-size: clamp(26px, 3.05vw, 48px);
+  font-weight: 600;
   line-height: 1.27;
   letter-spacing: -.035em;
   word-break: keep-all;
 }
 .exhibit-heading p,
+.exhibit-result-body > p,
 .exhibit-competition-note,
 .exhibit-research-card > p {
+  font-family: var(--exhibit-serif);
   font-size: clamp(16px, 1.3vw, 22px);
   line-height: 1.65;
   word-break: keep-all;
@@ -120,6 +127,7 @@
 .exhibit-heading .exhibit-label {
   margin-bottom: clamp(13px, 1.7vw, 31px);
   color: var(--exhibit-blue);
+  font-family: Pretendard, sans-serif;
   font-size: clamp(14px, 1.3vw, 23px);
   font-weight: 650;
 }
@@ -135,6 +143,7 @@
 .exhibit-background figure { margin: clamp(22px, 2.9vw, 54px) auto 0; }
 .exhibit-closing-line {
   padding-inline: var(--exhibit-pad);
+  font-family: var(--exhibit-serif);
   font-size: clamp(16px, 1.55vw, 27px);
   line-height: 1.55;
   text-align: center;
@@ -156,7 +165,9 @@
 }
 .exhibit-research-card h3 {
   margin-bottom: clamp(12px, 1.8vw, 32px);
+  font-family: var(--exhibit-serif);
   font-size: clamp(19px, 2.1vw, 36px);
+  font-weight: 600;
   line-height: 1.35;
   word-break: keep-all;
 }
@@ -168,33 +179,38 @@
   text-align: right;
 }
 .exhibit-criteria {
+  --criteria-curve: calc(var(--exhibit-width) * .124);
   position: relative;
   display: grid;
   isolation: isolate;
   justify-items: center;
   min-height: clamp(500px, 80vw, 1650px);
   padding: clamp(38px, 7vw, 132px) var(--exhibit-pad) clamp(80px, 11vw, 240px);
-  background: var(--exhibit-blue);
+  background: linear-gradient(#283b52 0 calc(100% - var(--criteria-curve)), transparent 0);
   color: #fff;
   text-align: center;
-  border-radius: 0 0 52% 52% / 0 0 12% 12%;
 }
 .exhibit-criteria-shape { position: absolute; inset: auto 0 0; z-index: -1; }
 .exhibit-criteria-content { width: min(100%, 1152px); }
 .exhibit-criteria-content figure { max-width: 798px; margin-top: clamp(24px, 4vw, 78px) !important; }
 .exhibit-criteria-summary {
   padding: clamp(22px, 3vw, 72px) var(--exhibit-pad) var(--exhibit-space);
-  background: linear-gradient(180deg, transparent, #d0f0ff);
+  background: linear-gradient(180deg, var(--exhibit-paper), rgb(247 248 251 / 13%) 30.77%, rgb(0 110 192 / 16%));
   text-align: center;
 }
-.exhibit-criteria-summary p { margin: 16px 0 24px; font: 600 clamp(16px, 1.5vw, 24px) / 1.5 Pretendard, sans-serif; }
+.exhibit-criteria-summary p {
+  margin: 16px 0 24px;
+  font: 600 clamp(16px, 1.5vw, 24px) / 1.5 var(--exhibit-serif);
+}
 .exhibit-criteria-summary strong, .exhibit-goal-summary strong { color: var(--exhibit-blue); }
+.exhibit-comparison { grid-template-columns: minmax(0, 1fr) clamp(20px, 2.4vw, 46px) minmax(0, 1fr); }
+.exhibit-comparison-arrow { align-self: center; transform: rotate(90deg); }
 .exhibit-compare-card { text-align: center; }
 .exhibit-compare-card h3 {
   display: inline-block;
   padding: .48em 1.3em;
   border-radius: 999px;
-  background: var(--exhibit-blue);
+  background: var(--exhibit-ink);
   color: #fff;
   font-size: clamp(16px, 1.6vw, 32px);
 }
@@ -205,12 +221,12 @@
   z-index: 1;
   padding: var(--exhibit-space) var(--exhibit-pad) clamp(80px, 11vw, 220px);
   border-radius: 0 0 52% 52% / 0 0 18% 18%;
-  background: linear-gradient(180deg, #d0f0ff, var(--exhibit-paper) 68%);
+  background: linear-gradient(180deg, #d5dae3, var(--exhibit-paper) 68%);
 }
 .exhibit-goal {
   padding: clamp(140px, 15vw, 320px) var(--exhibit-pad) var(--exhibit-space);
   margin-top: clamp(-150px, -9vw, -74px);
-  background: var(--exhibit-blue);
+  background: var(--exhibit-ink);
   color: #fff;
   text-align: center;
 }
@@ -221,11 +237,18 @@
   border-radius: 100px;
   background: #f0f2f7;
   color: var(--exhibit-ink);
-  box-shadow: 0 0 18px #ccfaff;
-  font-size: clamp(17px, 2.1vw, 38px);
-  font-weight: 650;
+  box-shadow: 0 0 18px rgb(247 248 251 / 60%);
+  font-family: var(--exhibit-serif);
+  font-size: clamp(17px, 2vw, 32px);
+  font-weight: 600;
   line-height: 1.4;
   word-break: keep-all;
+}
+.exhibit-goal-summary > span {
+  display: block;
+  margin-bottom: .18em;
+  font-size: .7em;
+  font-weight: 400;
 }
 .exhibit-insight-mark { width: clamp(32px, 4.2vw, 81px); margin: 0 auto -9px; z-index: 1; }
 .exhibit-goal .exhibit-label { color: #fff; }
@@ -248,8 +271,9 @@
 .exhibit-visuals section + section { margin-top: clamp(28px, 3vw, 65px); }
 .exhibit-visuals h3 {
   margin-bottom: clamp(10px, 1.5vw, 24px);
+  font-family: var(--exhibit-serif);
   font-size: clamp(15px, 1.55vw, 28px);
-  color: var(--exhibit-blue);
+  font-weight: 600;
 }
 .exhibit-color-board { border-radius: clamp(14px, 1.7vw, 34px); background: #fff; }
 .exhibit-steps figure { margin-top: clamp(30px, 4vw, 70px); }
@@ -260,6 +284,7 @@
   background: linear-gradient(180deg, var(--exhibit-paper), var(--exhibit-ink) clamp(100px, 17vw, 340px));
   color: #fff;
   border-radius: 0 0 clamp(16px, 2vw, 42px) clamp(16px, 2vw, 42px);
+  overflow: clip;
 }
 .exhibit-result {
   position: relative;
@@ -267,10 +292,20 @@
   width: min(100%, 1440px);
   margin: var(--exhibit-space) auto 0;
 }
-.exhibit-result-wave { position: absolute; inset: 35% 0 auto; z-index: -1; }
-.exhibit-result .exhibit-heading { width: 100%; margin-bottom: clamp(24px, 3vw, 64px); text-align: left; }
-.exhibit-result .exhibit-heading p { max-width: 760px; }
-.exhibit-result figure { margin-left: auto; max-width: 1218px; }
+.exhibit-result-wave {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: calc(var(--exhibit-width) * 1.044);
+  transform: translateX(-50%);
+  z-index: -1;
+}
+.exhibit-result .exhibit-heading { width: 100%; text-align: left; }
+.exhibit-result .exhibit-heading h3 { margin-bottom: clamp(24px, 3.4vw, 63px); }
+.exhibit-result-body { display: grid; align-items: start; }
+.exhibit-result-body > * { grid-area: 1 / 1; }
+.exhibit-result-body > p { width: 46%; }
+.exhibit-result-body figure { width: 84.6%; max-width: 1218px; justify-self: end; }
 .exhibit-directory figure { margin: clamp(24px, 4vw, 64px) auto 0; }
 .exhibit-footer {
   position: relative;
@@ -282,13 +317,21 @@
   background: var(--exhibit-ink);
   color: #fff;
 }
-.exhibit-footer-wave { position: absolute; inset: auto 0 0; z-index: -1; }
-.exhibit-footer p { padding: 0 var(--exhibit-pad); font-size: clamp(24px, 3.2vw, 48px); font-weight: 650; text-align: center; }
+.exhibit-footer-wave { position: absolute; bottom: 0; left: 50%; width: 104.4%; transform: translateX(-50%); z-index: -1; }
+.exhibit-footer p { padding: 0 var(--exhibit-pad); font: 400 clamp(24px, 3.2vw, 48px) / 1.3 var(--numbers); text-align: center; }
+
+@media (max-width: 960px) {
+  .exhibit-result-body { gap: clamp(22px, 4vw, 45px); }
+  .exhibit-result-body > * { grid-area: auto; }
+  .exhibit-result-body > p { width: min(100%, 680px); }
+  .exhibit-result-body figure { width: 100%; }
+  .exhibit-result-wave { top: 32%; }
+}
 
 @media (max-width: 700px) {
   .exhibit-research-grid { grid-template-columns: minmax(0, 1fr); }
+  .exhibit-comparison-arrow { width: 24px; justify-self: center; transform: rotate(180deg); }
   .exhibit-criteria { min-height: 0; }
   .exhibit-criteria-content figure { width: min(100%, 410px); }
-  .exhibit-result .exhibit-heading { text-align: center; }
   .exhibit-visuals { margin-top: 26px; }
 }

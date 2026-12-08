@@ -7,12 +7,12 @@
   <title>Find My Place</title>
   <meta name="description" content="나와 같은 리듬의 서울을 찾는 인터랙티브 프로젝트, Find My Place의 체험과 디자인 과정.">
   <link rel="stylesheet" href="styles.css?v=carry-budget-rhythm">
-  <link rel="stylesheet" href="exhibition.css">
-  <link rel="stylesheet" href="assets/exhibition/illustrations.css">
+  <link rel="stylesheet" href="exhibition.css?v=exhibit-refresh">
+  <link rel="stylesheet" href="assets/exhibition/illustrations.css?v=exhibit-refresh">
   <script src="district-data.js" defer></script>
   <script src="app.js?v=rhythmic-color-reveal" defer></script>
-  <script src="assets/exhibition/illustrations.js" defer></script>
-  <script src="exhibition.js" defer></script>
+  <script src="assets/exhibition/illustrations.js?v=exhibit-refresh" defer></script>
+  <script src="exhibition.js?v=exhibit-refresh" defer></script>
 </head>
 <body data-screen="cover">
   <header class="studio-header" hidden>
@@ -313,7 +313,7 @@
         <div class="exhibit-art exhibit-cover-wave exhibit-cover-reflection" data-illustration="coverReflection" aria-hidden="true"></div>
         <p class="exhibit-course" lang="en">Data Visualization and Information Design</p>
         <div class="exhibit-cover-copy">
-          <h2 id="project-title" lang="en">Find My Place</h2>
+          <h2 id="project-title" lang="en"><span>Find</span> <span>My</span> <span>Place</span></h2>
           <p><strong>나와 같은 리듬의 서울을 찾다.</strong></p>
           <p>다섯 가지 선호를 조율해 나와 어울리는 자치구를 찾아보세요.</p>
         </div>
@@ -379,12 +379,13 @@
           <p>현재 거주지 찾기에 도움을 주고 있는 주거 서비스들을 비교했어요. 집에 관한 정보는 많지만, ‘내가 여기서 어떻게 살게 될지’에 관한 정보는 부족해요.</p>
         </header>
         <figure class="exhibit-art exhibit-wide" data-illustration="services" aria-label="기존 집 구하기 서비스"></figure>
-        <div class="exhibit-research-grid">
+        <div class="exhibit-research-grid exhibit-comparison">
           <section class="exhibit-research-card exhibit-compare-card">
             <h3>기존 거주 플랫폼</h3>
             <figure class="exhibit-art" data-illustration="existingServices" aria-hidden="true"></figure>
             <p>가격 · 면적 · 방구조 · 역과의 거리 중심의 정보</p>
           </section>
+          <div class="exhibit-art exhibit-comparison-arrow" data-illustration="comparisonArrow" aria-hidden="true"></div>
           <section class="exhibit-research-card exhibit-compare-card">
             <h3>실제 주거 시 탐색 요소</h3>
             <figure class="exhibit-art" data-illustration="dailyServices" aria-hidden="true"></figure>
@@ -403,7 +404,10 @@
       </section>
       <section class="exhibit-goal" aria-labelledby="exhibit-goal">
         <div class="exhibit-art exhibit-insight-mark" data-illustration="insightMark" aria-hidden="true"></div>
-        <p class="exhibit-goal-summary">자신의 생활패턴에 맞는 동네와 실제 생활환경을 미리 비교해주는 <strong>주거 선택 서비스</strong></p>
+        <p class="exhibit-goal-summary">
+          <span>사용자의 예산과 생활패턴을 공공데이터와 결합하여 활용해,</span>
+          자신의 생활패턴에 맞는 동네와 실제 생활환경을 미리 비교해주는 <strong>주거 선택 서비스</strong>
+        </p>
         <header class="exhibit-heading">
           <p class="exhibit-label" lang="en">Project Goal</p>
           <h2 id="exhibit-goal">나의 생활을 기준으로 동네를 탐색하다</h2>
@@ -476,9 +480,11 @@
           <div class="exhibit-art exhibit-result-wave" data-illustration="resultWave" aria-hidden="true"></div>
           <header class="exhibit-heading">
             <h3>나의 이상향과 실제 지역의 생활환경을 비교하다</h3>
-            <p>사용자가 설정한 생활 기준과 선택한 자치구의 데이터를 컬러와 주파수 스펙트럼으로 비교할 수 있도록 설계했습니다. 나란히 보기, 겹쳐 보기, 차이 강조 등 다양한 시각화 방식을 제공하여 이상과 실제 지역의 공통점 및 차이점을 직관적으로 파악할 수 있습니다.</p>
           </header>
-          <figure class="exhibit-art" data-illustration="resultScreen" aria-label="색과 주파수 비교 및 자치구 상세 지표"></figure>
+          <div class="exhibit-result-body">
+            <p>사용자가 설정한 생활 기준과 선택한 자치구의 데이터를 컬러와 주파수 스펙트럼으로 비교할 수 있도록 설계했습니다. 나란히 보기, 겹쳐 보기, 차이 강조 등 다양한 시각화 방식을 제공하여 이상과 실제 지역의 공통점 및 차이점을 직관적으로 파악할 수 있습니다.</p>
+            <figure class="exhibit-art" data-illustration="resultScreen" aria-label="색과 주파수 비교 및 자치구 상세 지표"></figure>
+          </div>
         </section>
       </div>
       <section class="exhibit-section exhibit-directory" aria-labelledby="exhibit-directory">
