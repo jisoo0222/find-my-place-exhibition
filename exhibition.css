@@ -160,30 +160,82 @@
   font-size: var(--exhibit-type-caption);
   text-align: right;
 }
+.exhibit-criteria-section {
+  --criteria-unit: min(calc(1px * var(--desktop-design-scale)), calc(var(--exhibit-width) / 1920));
+  position: relative;
+  isolation: isolate;
+}
 .exhibit-criteria {
   --criteria-curve: calc(var(--exhibit-width) * .124);
   position: relative;
+  z-index: 1;
   display: grid;
   isolation: isolate;
   justify-items: center;
-  min-height: clamp(500px, 80vw, 1650px);
-  padding: clamp(38px, 7vw, 132px) var(--exhibit-pad) clamp(80px, 11vw, 240px);
+  padding: max(44px, calc(168 * var(--criteria-unit))) var(--exhibit-pad) max(74px, calc(257 * var(--criteria-unit)));
   background: linear-gradient(#283b52 0 calc(100% - var(--criteria-curve)), transparent 0);
   color: #fff;
   text-align: center;
+  overflow: clip;
 }
 .exhibit-criteria-shape { position: absolute; inset: auto 0 0; z-index: -1; }
-.exhibit-criteria-content { width: min(100%, 1152px); }
-.exhibit-criteria-content figure { max-width: 798px; margin-top: clamp(24px, 4vw, 78px) !important; }
+.exhibit-criteria-content {
+  display: grid;
+  justify-items: center;
+  gap: max(24px, calc(111 * var(--criteria-unit)));
+  width: min(100%, 1152px);
+}
+.exhibit-criteria h2 { margin-bottom: 0; }
+.exhibit-criteria-content figure { width: min(100%, max(360px, calc(798 * var(--criteria-unit)))); }
 .exhibit-criteria-summary {
-  padding: clamp(22px, 3vw, 72px) var(--exhibit-pad) var(--exhibit-space);
-  background: linear-gradient(180deg, var(--exhibit-paper), rgb(247 248 251 / 13%) 30.77%, rgb(0 110 192 / 16%));
+  position: relative;
+  padding: max(16px, calc(24 * var(--criteria-unit))) var(--exhibit-pad) max(70px, calc(283 * var(--criteria-unit)));
   text-align: center;
 }
+.exhibit-criteria-summary::before {
+  content: "";
+  position: absolute;
+  inset: calc(-271 * var(--criteria-unit)) 0 0;
+  z-index: -1;
+  background: linear-gradient(180deg, var(--exhibit-paper), rgb(247 248 251 / 13%) 30.77%, rgb(0 110 192 / 16%));
+}
+.exhibit-criteria-summary .exhibit-chevron { width: max(48px, calc(124 * var(--criteria-unit))); }
 .exhibit-criteria-summary p {
-  margin: 16px 0 24px;
-  font: 400 var(--exhibit-type-lead) / 1.45 var(--exhibit-serif);
+  margin: max(12px, calc(26 * var(--criteria-unit))) 0 max(22px, calc(57 * var(--criteria-unit)));
+  font: 400 var(--exhibit-type-lead) / 1.2 var(--exhibit-serif);
   word-break: keep-all;
+}
+.exhibition .exhibit-criteria-board {
+  width: min(100%, max(520px, calc(1152 * var(--criteria-unit))));
+  margin-inline: auto;
+}
+.exhibit-criteria-board ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: max(12px, calc(36 * var(--criteria-unit)));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.exhibit-criteria-board li {
+  display: grid;
+  grid-template-columns: 27% minmax(0, 1fr);
+  align-items: center;
+  column-gap: 4%;
+  min-height: max(54px, calc(96 * var(--criteria-unit)));
+  padding: 8px 10%;
+  border-radius: max(12px, calc(24 * var(--criteria-unit)));
+  background: #006ec0;
+  box-shadow: 0 0 22px rgb(255 255 255 / .25);
+  color: var(--exhibit-paper);
+  font: 600 max(14px, calc(24 * var(--criteria-unit))) / 1.25 var(--exhibit-serif);
+  word-break: keep-all;
+}
+.exhibit-criteria-board img {
+  justify-self: center;
+  width: max(25px, calc(48 * var(--criteria-unit)));
+  max-width: 100%;
+  height: auto;
 }
 .exhibit-criteria-summary strong, .exhibit-goal-summary strong { color: var(--exhibit-blue); }
 .exhibit-comparison { grid-template-columns: minmax(0, 1fr) clamp(20px, 2.4vw, 46px) minmax(0, 1fr); }
@@ -328,7 +380,14 @@
   .exhibit-line-break { display: none; }
   .exhibit-research-grid { grid-template-columns: minmax(0, 1fr); }
   .exhibit-comparison-arrow { width: 24px; justify-self: center; transform: rotate(180deg); }
-  .exhibit-criteria { min-height: 0; }
-  .exhibit-criteria-content figure { width: min(100%, 410px); }
   .exhibit-visuals { margin-top: 26px; }
+}
+
+@media (max-width: 620px) {
+  .exhibit-criteria-board ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .exhibit-criteria-board li {
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 8px;
+    padding-inline: 10px;
+  }
 }
