@@ -361,6 +361,7 @@ body[data-experience-cursor]:not(:has(dialog[open])) :is(.studio-header, .screen
 }
 .cover-content {
   --cover-u: calc(100cqw / 1920);
+  position: relative;
   padding-inline: 16px;
   text-align: center;
 }
@@ -380,6 +381,22 @@ body[data-experience-cursor]:not(:has(dialog[open])) :is(.studio-header, .screen
   word-break: keep-all;
 }
 .cover-content .button { margin-top: clamp(10px, calc(22 * var(--cover-u)), 24px); pointer-events: auto; }
+.cover-exhibit-link {
+  position: absolute;
+  inset: 100% auto auto 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  min-height: 44px;
+  padding-inline: 10px;
+  translate: -50% 0;
+  color: var(--action-fill);
+  font-size: clamp(14px, 1.15vw, 17px);
+  font-weight: 650;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  pointer-events: auto;
+}
 .cover[data-wave-ripple] .cover-visual { filter: saturate(1.06); }
 .cover .cover-visual { z-index: 0; transition: filter 280ms ease-out; }
 .cover-wave-touch {
@@ -883,6 +900,11 @@ body[data-screen="rhythm"]:has(.rhythm[data-wave-in-flight]) > .studio-header { 
   white-space: nowrap;
 }
 .album-pair-labels span { padding: 3px .65em; border-radius: 99px; background: #171a29e8; }
+.recommendation-album[data-no-match] :is(.album-match, #recommendation-tone-name, [data-tone-source="district"]),
+.recommendation-album[data-no-match] .album-pair::after { display: none; }
+.recommendation-album[data-no-match] :is(.album-pair-labels, .tone-inspection-controls) {
+  grid-template-columns: minmax(0, 1fr);
+}
 .tone-inspection-controls { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; }
 .tone-inspection-controls button { border: 0; background: transparent; cursor: crosshair; }
 .tone-inspection-controls button:focus-visible { outline: 2px solid #fff; outline-offset: -5px; }
@@ -935,6 +957,30 @@ body[data-screen="rhythm"]:has(.rhythm[data-wave-in-flight]) > .studio-header { 
 .album-info h2 { font: 500 calc(26 * var(--u)) / 1.25 "Chakra Petch", Pretendard, sans-serif; }
 .album-info p { display: grid; gap: 2px; color: #dee4f5; font-size: calc(15 * var(--u)); padding-bottom: 4px; }
 .album-info p strong { color: white; font-weight: 650; }
+.recommendation-budget {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  color: var(--action-fill);
+  font-size: max(14px, calc(18 * var(--u)));
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.recommendation-budget input { width: 17px; height: 17px; margin: 0; accent-color: var(--action-fill); }
+.recommendation-navigation { display: flex; gap: 8px; }
+.recommendations .button:disabled { opacity: .45; cursor: default; }
+.recommendation-empty {
+  padding: clamp(16px, 2vw, 26px);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--muted);
+  font-size: clamp(15px, 1.2vw, 18px);
+  line-height: 1.6;
+  word-break: keep-all;
+}
 .recommendations[data-tone-in-flight] :is(.page-heading, .ranked-districts, .recommendation-album),
 body[data-screen="cards"]:has(.recommendations[data-tone-in-flight]) > .studio-header { visibility: hidden; }
 .recommendations :is(.page-heading, .district-card),
@@ -1079,6 +1125,20 @@ body[data-screen="cards"]:has(.recommendations[data-comparison-guide]) > .studio
 .card-name { left: calc(17 * var(--u)); bottom: calc(14 * var(--u)); font-size: calc(26 * var(--u)); font-weight: 750; }
 .card-rank { right: calc(17 * var(--u)); top: calc(8 * var(--u)); font: 700 calc(52 * var(--u)) / 1.22 var(--numbers); }
 .card-name, .card-rank { text-shadow: 0 1px 6px rgba(7, 10, 22, .72); }
+.card-over-budget {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(45 * var(--u) + 8px);
+  left: calc(17 * var(--u));
+  max-width: calc(100% - 20px);
+  padding: .28em .6em;
+  border-radius: 999px;
+  background: #141824e8;
+  color: #fff;
+  font-size: max(12px, calc(16 * var(--u)));
+  font-weight: 650;
+  line-height: 1.2;
+}
 .flip-symbol {
   position: absolute;
   z-index: 3;
@@ -1267,6 +1327,28 @@ body[data-screen="cards"]:has(.recommendations[data-comparison-guide]) > .studio
 }
 .directory-link .button-icon { font-size: 1.2em; }
 .directory-link .edit-rhythm { border: 1px solid var(--rule); color: var(--ink); }
+.result-method {
+  margin-top: clamp(22px, 3vw, 38px);
+  padding: 4px clamp(14px, 2vw, 24px) 12px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: #fff;
+  font-size: clamp(14px, 1.2vw, 17px);
+  line-height: 1.55;
+  word-break: keep-all;
+}
+.result-method summary {
+  align-content: center;
+  min-height: 44px;
+  color: var(--action-fill);
+  font-weight: 700;
+  cursor: pointer;
+}
+.result-method dl { margin: 8px 0 16px; }
+.result-method dt { margin-top: 10px; font-weight: 650; }
+.result-method dd { margin: 2px 0 0; color: var(--muted); }
+.result-method a { color: inherit; text-underline-offset: 3px; }
+.result-method .button { min-height: 44px; }
 .result-district-picker { position: relative; display: inline-block; white-space: nowrap; }
 .result-district-picker select {
   appearance: none;
@@ -1996,6 +2078,8 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
   .rhythm-actions { justify-content: flex-end; gap: 8px; }
   .recommendations .page-heading { display: block; }
   .recommendations .page-heading .page-actions { position: static; margin-top: var(--phone-block-gap); }
+  .recommendations .page-heading .page-actions { flex-wrap: wrap; }
+  .recommendation-budget { margin-inline-end: auto; }
   .district-explorer {
     --board-gap: 20px;
     --district-gap: 12px;
@@ -2036,6 +2120,7 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
   .ranked-districts .district-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .card-rank { font-size: clamp(29px, 8vw, 41px); }
   .card-name { font-size: clamp(16px, 4.3vw, 20px); }
+  .card-over-budget { bottom: 36px; }
   button.flip-symbol {
     top: 3px;
     left: 3px;

@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#f7f8fb">
   <title>Find My Place</title>
   <meta name="description" content="나와 같은 리듬의 서울을 찾는 인터랙티브 프로젝트, Find My Place의 체험과 디자인 과정.">
-  <link rel="stylesheet" href="styles.css?v=budget-amount-type">
+  <link rel="stylesheet" href="styles.css?v=exhibit-refinements">
   <link rel="stylesheet" href="exhibition.css?v=phone-layout">
   <link rel="stylesheet" href="assets/exhibition/illustrations.css?v=exhibit-refresh">
   <script src="district-data.js" defer></script>
-  <script src="app.js?v=center-cover" defer></script>
+  <script src="app.js?v=exhibit-refinements" defer></script>
   <script src="assets/exhibition/illustrations.js?v=lifestyle-grid" defer></script>
   <script src="exhibition.js?v=phone-layout" defer></script>
 </head>
@@ -52,6 +52,7 @@
           <h1 id="cover-title" lang="en">Find My Place</h1>
           <p class="cover-subtitle"><strong>나와 같은 리듬</strong>의 <strong>서울</strong>을 찾다.</p>
           <button class="button primary" type="button" data-step="background" lang="en"><span class="button-label">START</span><span class="button-icon" aria-hidden="true">↗</span></button>
+          <a class="cover-exhibit-link" href="#exhibition">작품 소개 <span aria-hidden="true">↓</span></a>
         </div>
       </div>
     </section>
@@ -167,8 +168,11 @@
         <h1 class="display-title" id="cards-title" lang="en">My Tone</h1>
         <p class="page-lede">카드를 고르면 <strong>내 색 옆에 그 동네의 색</strong>이 펼쳐져요.</p>
         <div class="page-actions">
-          <button class="button back" type="button" data-step="rhythm" aria-label="생활 기준으로"><span class="button-icon" aria-hidden="true">←</span></button>
-          <button class="button primary flow-action" type="button" data-step="result"><span class="button-label" id="compare-label">동네 비교</span><span class="button-icon" aria-hidden="true">↗</span></button>
+          <label class="recommendation-budget"><input id="recommendation-budget" type="checkbox" aria-controls="districts">예산 안에서 보기</label>
+          <div class="recommendation-navigation">
+            <button class="button back" type="button" data-step="rhythm" aria-label="생활 기준으로"><span class="button-icon" aria-hidden="true">←</span></button>
+            <button class="button primary flow-action" type="button" data-step="result"><span class="button-label" id="compare-label">동네 비교</span><span class="button-icon" aria-hidden="true">↗</span></button>
+          </div>
         </div>
       </div>
       <div class="district-explorer page-inner">
@@ -197,6 +201,7 @@
           </div>
           <div class="ranked-districts">
             <ol class="district-cards" id="districts" aria-label="추천 자치구"></ol>
+            <p class="recommendation-empty" id="recommendation-empty" role="status" hidden>설정한 예산 안에 해당하는 동네가 없어요. 위의 예산 제한을 풀면 전체 추천을 볼 수 있어요.</p>
           </div>
         </div>
       </div>
@@ -208,7 +213,7 @@
         <p class="page-lede"><strong>나와 <span class="result-district-picker"><select id="result-district" aria-label="비교할 자치구"></select></span>의 리듬</strong>이 어디서 닮고 달라지는지 살펴보세요.</p>
         <div class="page-actions">
           <button class="button back" type="button" data-step="cards" aria-label="자치구 추천으로"><span class="button-icon" aria-hidden="true">←</span></button>
-          <button class="button primary flow-action save" type="button" id="save"><span class="button-label">결과 저장</span></button>
+          <button class="button primary flow-action save" type="button" id="save"><span class="button-label">이미지 저장</span></button>
         </div>
       </div>
       <aside class="result-overview page-inner" aria-label="비교 요약">
@@ -267,6 +272,20 @@
         <h2 id="district-title"><span data-district></span> 생활 지표</h2>
         <div class="detail-grid" id="district-details"></div>
       </section>
+      <details class="result-method page-inner">
+        <summary>데이터 출처와 비교 기준</summary>
+        <dl>
+          <dt>월세·중위보증금과 생활 지표</dt>
+          <dd>프로젝트의 서울 25개 자치구 집계표를 사용했어요. 현재 프로젝트 자료에는 원자료의 집계 시점이 표기되어 있지 않아요.</dd>
+          <dt>동네 강점 비중</dt>
+          <dd>생활 지표별 순위를 1위 25점부터 25위 1점까지 점수로 바꾼 뒤, 다섯 점수의 합을 100%로 환산했어요.</dd>
+          <dt>추천 순서</dt>
+          <dd>내 색과 동네 색의 유사도를 기준으로 추천해요. ‘예산 안에서 보기’를 켜면 월세가 설정한 예산 이내인 동네만 보여줘요.</dd>
+          <dt>전시 리서치</dt>
+          <dd><a href="https://www.molit.go.kr/USR/NEWS/dtl.jsp?id=95089188">국토교통부 2022년도 주거실태조사</a></dd>
+        </dl>
+        <button class="button back flow-action" type="button" id="save-data">결과 데이터 저장 (JSON)</button>
+      </details>
       <div class="directory-link page-inner">
         <button class="button back flow-action edit-rhythm" type="button" data-step="rhythm">생활 취향 다시 조율</button>
         <button class="button primary" type="button" data-step="directory"><span class="button-label">서울의 다른 동네 보기</span><span class="button-icon" aria-hidden="true">↗</span></button>
@@ -306,7 +325,7 @@
       </dialog>
     </section>
     <p class="status" id="status" role="status" hidden></p>
-    <article class="exhibition" aria-label="Find My Place 전시 소개">
+    <article class="exhibition" id="exhibition" aria-label="Find My Place 전시 소개">
       <div class="exhibit-reading-progress" aria-hidden="true"></div>
       <div class="exhibit-conversation">
         <figure class="exhibit-art exhibit-wide" data-illustration="conversation" aria-label="집을 구할 때 맞닥뜨리는 여러 생활 조건"></figure>

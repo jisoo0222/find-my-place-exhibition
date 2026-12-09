@@ -51,6 +51,10 @@ const budgetCanvas = $("#budget-wave");
 const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 const weightBox = $("#weights");
 const list = $("#districts");
+const recommendationBudget = $("#recommendation-budget");
+const recommendationEmpty = $("#recommendation-empty");
+const recommendationAlbum = $(".recommendation-album");
+const compareRecommendation = $("#compare-label").closest("button");
 const directoryList = $("#all-districts");
 const directorySort = $("#directory-sort");
 const resultDistrict = $("#result-district");
@@ -109,13 +113,14 @@ function regionIndicators(place) {
   return categories.map(({ sourceIndex }) => place.indicators[sourceIndex]);
 }
 
-function recommendedPlaces() {
+function recommendedPlaces(withinBudget = false) {
   const personalProfile = toneProfile(myTone);
   return districts.map((place, index) => {
     const score = districtProfiles[index].reduce((sum, channel, i) =>
       sum + (channel - personalProfile[i]) ** 2, 0);
     return { place, index, score };
-  }).sort((a, b) => a.score - b.score || a.place.overall - b.place.overall).slice(0, 6);
+  }).filter(({ place }) => !withinBudget || place.rent <= budget)
+    .sort((a, b) => a.score - b.score || a.place.overall - b.place.overall).slice(0, 6);
 }
 
 function budgetStatus(rent) {
@@ -1067,10 +1072,11 @@ function districtCard({ place, index, metricRank }, position) {
   const detailsId = `${isRecommendation ? "recommended" : "directory"}-district-${index}`;
   const summary = metricSummaries(place);
   const status = isRecommendation ? budgetStatus(place.rent) : "";
+  const overBudget = isRecommendation && place.rent > budget;
   const flipAttributes = `aria-label="${title} 카드 뒤집기" aria-expanded="false" aria-controls="${detailsId}"`;
   return `<li class="district-card" data-place="${index}" style="${toneStyle(districtTone(place))}">
     ${isRecommendation ?
-      `<button class="card-select" type="button" aria-label="${title} 비교 대상으로 선택" aria-pressed="false"></button>
+      `<button class="card-select" type="button" aria-label="${title} 비교 대상으로 선택${overBudget ? ", " + status : ""}" aria-pressed="false"></button>
        <button class="flip-symbol" type="button" ${flipAttributes}>${cardFlipIcon}</button>` :
       `<button class="card-flip" type="button" ${flipAttributes}></button>
        <span class="flip-symbol" aria-hidden="true">${cardFlipIcon}</span>`}
@@ -1078,6 +1084,7 @@ function districtCard({ place, index, metricRank }, position) {
       <span class="card-front" aria-hidden="true">
         <span class="tone-art">${toneMarkup}</span>
         ${rank ? `<strong class="card-rank">${rank}</strong>` : ""}<span class="card-name">${place.name}</span>
+        ${overBudget ? `<span class="card-over-budget">${status}</span>` : ""}
       </span>
       <span class="card-back" id="${detailsId}" aria-hidden="true">
         ${rank ? `<strong class="back-rank">${rank}</strong>` : ""}
@@ -1112,7 +1119,7 @@ function applyCardState(container, flips) {
       <strong>${budgetStatus(place.rent)}</strong>`;
     if (label.textContent !== place.name) {
       label.textContent = place.name;
-      paintTones("#recommendation-tone", toneForWeights(comparisonShares(place)));
+      paintTones("#recommendation-tone", districtTone(place));
       if (!list.closest(".recommendations").hasAttribute("data-tone-in-flight")) revealRecommendationMatch();
     }
   }
@@ -1149,14 +1156,14 @@ function stopRecommendationGuide() {
 }
 
 function startRecommendationGuide() {
-  if (recommendationGuideShown || motionPreference.matches) return false;
+  if (selectedDistrict == null || recommendationGuideShown || motionPreference.matches) return false;
   recommendationGuideShown = true;
   const revealDelay = 260;
   revealRecommendationMatch(revealDelay);
   recommendationGuideTimer = setTimeout(() => {
     recommendationsScreen.dataset.comparisonGuide = "pair";
     recommendationGuide.setAttribute("aria-hidden", "false");
-    recommendationGuideCopy.textContent = "동네의 생활 지표도 같은 다섯 색으로 보여줘요. 색을 가리키면 항목과 비중을 볼 수 있어요.";
+    recommendationGuideCopy.textContent = "동네 색은 추천 카드와 비교 화면에서 같아요. 색 영역을 누르면 생활 항목과 비중도 볼 수 있어요.";
     recommendationGuideTimer = setTimeout(stopRecommendationGuide, 4200);
   }, revealDelay);
   return true;
@@ -1235,15 +1242,31 @@ $$("[data-tone-source]").forEach((button) => {
 });
 
 function renderRecommendations() {
-  const places = recommendedPlaces();
+  const places = recommendedPlaces(recommendationBudget.checked);
   if (!places.some(({ index }) => index === selectedDistrict)) {
     currentFlips.clear();
     selectedByUser = false;
   }
-  if (!selectedByUser) selectedDistrict = places[0].index;
+  if (!selectedByUser) selectedDistrict = places[0]?.index ?? null;
+  const empty = !places.length;
+  recommendationEmpty.hidden = !empty;
+  compareRecommendation.disabled = empty;
+  recommendationAlbum.toggleAttribute("data-no-match", empty);
+  $("[data-tone-source='district']").disabled = empty;
+  if (empty) {
+    $("#compare-label").textContent = "동네 비교";
+    $("#recommendation-tone-name").textContent = "";
+    $("#mine-summary").textContent = `월세 예산 ${money(budget)}만 원`;
+  }
   list.innerHTML = places.map(districtCard).join("");
   applyCardState(list, currentFlips);
 }
+
+recommendationBudget.addEventListener("change", () => {
+  stopRecommendationGuide();
+  hideColorReadouts();
+  renderRecommendations();
+});
 
 const alphabeticalDistricts = districts.map((place, index) => ({ place, index }))
   .sort((a, b) => a.place.name.localeCompare(b.place.name, "ko"));
@@ -1636,7 +1659,8 @@ function showScreen(next, focus = true) {
     if (!recommendationsScreen.hasAttribute("data-tone-in-flight")) startRecommendationGuide();
   }
   if (next === "result") {
-    const recommendations = recommendedPlaces();
+    const filtered = recommendedPlaces(recommendationBudget.checked);
+    const recommendations = filtered.length ? filtered : recommendedPlaces();
     if (!selectedByUser || selectedDistrict == null) {
       selectedByUser = false;
       selectedDistrict = recommendations[0].index;
@@ -2196,9 +2220,83 @@ function navigate(next, updateUrl = false) {
 history.scrollRestoration = "manual";
 $$("[data-step]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.step, true)));
 window.addEventListener("popstate", () => navigate(screenFromUrl()));
-window.addEventListener("hashchange", () => navigate(screenFromUrl()));
+window.addEventListener("hashchange", (event) => {
+  navigate(screenFromUrl());
+  if (!location.hash && new URL(event.oldURL).hash === "#exhibition") window.scrollTo(0, 0);
+});
+
+function downloadResult(url, filename) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
 
 $("#save").addEventListener("click", () => {
+  const place = districts[selectedDistrict ?? recommendedPlaces()[0].index];
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1080;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    showNotice("이 브라우저에서는 결과 이미지를 만들 수 없어요.");
+    return;
+  }
+
+  const ink = "#141824";
+  const muted = "#525d72";
+  const paper = "#f7f8fb";
+  ctx.fillStyle = paper;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.textBaseline = "top";
+
+  function write(label, x, y, size, weight = 500, color = ink, maxWidth = 952) {
+    ctx.fillStyle = color;
+    ctx.font = `${weight} ${size}px Pretendard, sans-serif`;
+    ctx.fillText(label, x, y, maxWidth);
+  }
+
+  write("Find My Place", 64, 57, 29, 650);
+  write("Sound Check", 64, 108, 75, 650);
+  write(`${place.name} 비교 결과`, 64, 205, 33, 550, muted);
+
+  for (const [x, label, tone] of [[64, "내 색", myTone], [554, place.name, districtTone(place)]]) {
+    const profile = toneProfile(tone);
+    const fill = ctx.createLinearGradient(0, 264, 0, 582);
+    for (let i = 0; i < profile.length; i += 3) {
+      fill.addColorStop((i + 1.5) / profile.length, colorHex(displayColor(profile.slice(i, i + 3))));
+    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, 264, 462, 380, 17);
+    ctx.clip();
+    ctx.fillStyle = fill;
+    ctx.fillRect(x, 264, 462, 318);
+    ctx.fillStyle = ink;
+    ctx.fillRect(x, 582, 462, 62);
+    write(label, x + 24, 597, 27, 650, paper, 414);
+    ctx.restore();
+  }
+
+  write("내 월세 예산", 64, 695, 25, 550, muted);
+  write(`${money(budget)}만 원`, 64, 735, 45, 750);
+  write(`${place.name} 월세`, 554, 695, 25, 550, muted);
+  write(`${money(place.rent)}만 원`, 554, 735, 45, 750);
+  write(budgetStatus(place.rent), 554, 797, 28, 600, muted);
+
+  ctx.fillStyle = "#ccd5e4";
+  ctx.fillRect(64, 870, 952, 2);
+  const highest = Math.max(...shares);
+  const priorities = categories.filter((_, i) => shares[i] === highest).map(({ label }) => label);
+  write("가장 중시한 생활 기준", 64, 910, 25, 550, muted);
+  write(`${priorities.join(" · ")}   ${highest}%`, 64, 953, 39, 700);
+
+  downloadResult(canvas.toDataURL("image/png"), `find-my-place-${place.name}.png`);
+  showNotice("비교 결과 이미지를 저장했어요.");
+});
+
+$("#save-data").addEventListener("click", () => {
   const place = districts[selectedDistrict ?? recommendedPlaces()[0].index];
   const allocations = distribute(budget, shares);
   const detail = regionIndicators(place);
@@ -2217,10 +2315,7 @@ $("#save").addEventListener("click", () => {
     ])),
   };
   const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `find-my-place-${place.name}.json`;
-  link.click();
+  downloadResult(url, `find-my-place-${place.name}.json`);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   showNotice("비교 결과 파일을 다운로드했습니다.");
 });
