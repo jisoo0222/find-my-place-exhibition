@@ -1942,6 +1942,7 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
   .screen .button { min-height: 44px; }
   .screen .button.flow-action { font-size: 15px; }
   .screen .page-heading .display-title { font-size: clamp(39px, 11.5vw, 62px); line-height: 1.12; }
+  .screen.budget-screen .page-heading .display-title { font-size: clamp(34px, 10.2vw, 52px); }
   .screen .page-heading .page-lede {
     margin: 10px 0 0;
     font-size: 16px;
@@ -2127,7 +2128,7 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
     padding: calc(var(--budget-wave-height) / 2 + 12px) 0 0;
   }
   .budget-dial { width: min(100%, clamp(205px, 31svh, 290px)); }
-  .budget-readout input { font-size: clamp(44px, 13vw, 58px); }
+  .budget-readout input { font-size: clamp(37px, 11vw, 50px); }
   .dial-label { font-size: 13px; }
   .budget-actions { margin-top: var(--phone-block-gap); }
 }
@@ -2153,6 +2154,7 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
   }
   .studio-steps { justify-self: end; }
   .screen.budget-screen { padding-top: calc(var(--phone-header) + 12px); }
+  .budget-readout input { font-size: clamp(23px, 27cqh, calc(91 * var(--u))); }
   .rhythm-layout { grid-template-areas: "copy controls" "actions controls"; }
   .rhythm .weight-title { font-size: 13px; }
   .weight-slider { height: 110px; }
