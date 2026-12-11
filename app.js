@@ -1,13 +1,3 @@
-// Older engines also zoom viewport units and pointer geometry, which the wave transitions share.
-const scaleProbe = document.createElement("div");
-scaleProbe.style.cssText = "position:fixed;visibility:hidden;width:100px;height:20vh;zoom:.75";
-document.body.append(scaleProbe);
-const scaleBounds = scaleProbe.getBoundingClientRect();
-if (Math.abs(scaleBounds.width - 75) < 1 && Math.abs(scaleBounds.height - innerHeight * .15) < 1) {
-  document.documentElement.dataset.layoutZoom = "";
-}
-scaleProbe.remove();
-
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -572,9 +562,8 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches, for
   if (!force && animate && now - lastOpeningPaint < 30) return;
   lastOpeningPaint = now;
 
-  const zoom = siteScale();
-  const width = canvas.clientWidth * zoom;
-  const height = canvas.clientHeight * zoom;
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
   if (!width || !height) return;
   const carried = canvas === openingWaves.intro ? introBudgetFrame?.canvas : null;
   if (carried) {
@@ -1175,13 +1164,12 @@ list.addEventListener("focusin", stopRecommendationGuide);
 const toneWeightReadout = $("#tone-weight-readout");
 function positionReadout(readout, x, y) {
   const { width, height } = readout.getBoundingClientRect();
-  const scale = siteScale();
   const edge = 8;
   const above = y - height - 10;
   const left = clamp(x - width / 2, edge, document.documentElement.clientWidth - width - edge);
   const top = clamp(above >= edge ? above : y + 12, edge, window.innerHeight - height - edge);
-  readout.style.left = `${left / scale}px`;
-  readout.style.top = `${top / scale}px`;
+  readout.style.left = `${left}px`;
+  readout.style.top = `${top}px`;
 }
 
 function inspectTone(surface, readout, show, keyboardPositions, onClick) {
@@ -1578,7 +1566,6 @@ switcher.addEventListener("keydown", (event) => {
 });
 let slide = null;
 let lastSlideRelease = -Infinity;
-const siteScale = () => Number(getComputedStyle(document.body).zoom) || 1;
 switcher.addEventListener("pointerdown", (event) => {
   if (event.button === 0 && !slide) {
     lastSlideRelease = -Infinity;
@@ -1592,7 +1579,7 @@ switcher.addEventListener("pointermove", (event) => {
   const { width } = switcher.getBoundingClientRect();
   const start = chartMode === "split" ? 1 : 0;
   const progress = clamp(start + (event.clientX - slide.x) / (width / 2), 0, 1);
-  switcher.style.setProperty("--switch-offset", `${progress * (width / 2) / siteScale()}px`);
+  switcher.style.setProperty("--switch-offset", `${progress * (width / 2)}px`);
   switcher.setAttribute("data-dragging", "");
 });
 ["pointerup", "pointercancel", "lostpointercapture", "pointerleave"].forEach((type) => {
@@ -1630,8 +1617,8 @@ function showScreen(next, focus = true) {
     introScreen.toggleAttribute("data-carried-wave", Boolean(introBudgetFrame));
     if (introBudgetFrame) {
       const { width, height } = introBudgetFrame.from;
-      introScreen.style.setProperty("--intro-carried-width", `calc(${width}px / var(--site-scale))`);
-      introScreen.style.setProperty("--intro-carried-height", `calc(${height}px / var(--site-scale))`);
+      introScreen.style.setProperty("--intro-carried-width", `${width}px`);
+      introScreen.style.setProperty("--intro-carried-height", `${height}px`);
     } else {
       introScreen.style.removeProperty("--intro-carried-width");
       introScreen.style.removeProperty("--intro-carried-height");
@@ -2039,10 +2026,9 @@ function carryToneToRecommendations() {
   const height = window.innerHeight;
   const size = Math.min(412, width * .84, height * .77);
   const center = { left: (width - size) / 2, top: (height - size) / 2, width: size, height: size };
-  const zoom = siteScale();
-  const transformAt = (box) => `translate(${box.left / zoom}px, ${box.top / zoom}px)
+  const transformAt = (box) => `translate(${box.left}px, ${box.top}px)
     scale(${box.width / size}, ${box.height / size})`;
-  toneFlight.style.width = `${size / zoom}px`;
+  toneFlight.style.width = `${size}px`;
   toneFlight.hidden = false;
   const duration = 3650;
   const flight = toneFlight.animate([
@@ -2100,8 +2086,7 @@ function finishHandoffs(reveal) {
 }
 
 function moveWaveBetween(from, to) {
-  const zoom = siteScale();
-  return `translate(${(from.left - to.left) / zoom}px, ${(from.top - to.top) / zoom}px)
+  return `translate(${from.left - to.left}px, ${from.top - to.top}px)
     scale(${from.width / to.width}, ${from.height / to.height})`;
 }
 
@@ -2331,7 +2316,6 @@ function showNotice(message) {
 function enableExperienceCursor() {
   const cursor = $(".experience-cursor");
   const mouse = matchMedia("(any-hover: hover) and (any-pointer: fine) and (forced-colors: none)");
-  let scale;
 
   const hide = () => {
     if (cursor.hidden) return;
@@ -2348,9 +2332,8 @@ function enableExperienceCursor() {
     }
 
     const entering = cursor.hidden;
-    if (entering) scale = siteScale();
     const { clientX, clientY } = event;
-    cursor.style.transform = `translate3d(${clientX / scale}px, ${clientY / scale}px, 0)`;
+    cursor.style.transform = `translate3d(${clientX}px, ${clientY}px, 0)`;
     cursor.toggleAttribute("data-action", Boolean(target.closest("button:not(:disabled), a[href]")));
     if (entering) {
       cursor.hidden = false;

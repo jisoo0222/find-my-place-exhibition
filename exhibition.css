@@ -11,7 +11,7 @@
   --exhibit-type-pill: calc(clamp(20px, 2.223vw, 32px) * var(--desktop-design-scale));
   --exhibit-type-card: calc(clamp(22px, 2.5vw, 36px) * var(--desktop-design-scale));
   --exhibit-type-title: calc(clamp(27px, 3.334vw, 48px) * var(--desktop-design-scale));
-  --exhibit-width: calc(100vw / var(--site-scale));
+  --exhibit-width: 100vw;
   --exhibit-pad: clamp(16px, 4.5vw, 80px);
   --exhibit-space: clamp(64px, 8vw, 145px);
   background: var(--exhibit-paper);
