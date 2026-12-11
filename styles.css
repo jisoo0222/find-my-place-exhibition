@@ -857,8 +857,9 @@ body[data-screen="rhythm"]:has(.rhythm[data-equalizer-demo]) > .studio-header { 
   pointer-events: none;
 }
 .rhythm-wave canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-.rhythm[data-wave-in-flight="travel"] .rhythm-layout,
-body[data-screen="rhythm"]:has(.rhythm[data-wave-in-flight]) > .studio-header { visibility: hidden; }
+.rhythm[data-wave-in-flight] .rhythm-wave,
+.rhythm[data-wave-in-flight="travel"] :is(.page-heading, .tone-preview, .weights, .rhythm-actions),
+body[data-screen="rhythm"]:has(.rhythm[data-wave-in-flight="travel"]) > .studio-header { visibility: hidden; }
 .district-explorer {
   --board-gap: clamp(26px, 5vw, 78px);
   --district-gap: calc(16 * var(--u));

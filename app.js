@@ -711,11 +711,11 @@ function renderSignalFrame(now) {
   const animate = !motionPreference.matches;
   const elapsed = signalTime === null ? 16 : Math.min(now - signalTime, 48);
   signalTime = animate ? now : null;
-  if (animate) {
+  if (animate && !rhythmHandoff) {
     const tempo = screen === "settings" ? .43 + budgetIntensity * .11 : .26 + budgetIntensity * .22;
     signalPhase = (signalPhase + elapsed / 1000 * tempo) % 1;
   }
-  if (rhythmHandoff) renderRhythmHandoff(now, elapsed);
+  if (rhythmHandoff) renderRhythmHandoff(now);
   else if (screen === "settings") {
     renderBudgetWave(animate ? signalPhase : .17, animate ? previewBudgetIntensity(now) : budgetIntensity);
   } else renderRhythmWave(elapsed, animate, animate ? previewEqualizer(now) : shares);
@@ -1701,8 +1701,7 @@ const rhythmInterface = [studioHeader, ...$$(".page-heading, .tone-preview, .wei
 const equalizerGuide = $("#equalizer-guide");
 let equalizerDemo = null;
 let equalizerDemoShown = false;
-const waveTravelDuration = 900;
-const waveSettleDuration = 370;
+const waveTravelDuration = 740;
 const recommendationsScreen = $("#cards");
 const recommendationsInterface = [studioHeader, ...$$(".page-heading, .ranked-districts, .album-info", recommendationsScreen)];
 const tonePreview = $(".tone-preview .tone-art");
@@ -1917,6 +1916,8 @@ function carryRhythmToEqualizer() {
   rhythmScreen.inert = true;
   window.scrollTo(0, 0);
   const to = rhythmArt.getBoundingClientRect();
+  displayedShares = [...shares];
+  renderRhythmWave(0, true);
   coverFlowWave.hidden = false;
   const { width, height } = coverFlowWave.getBoundingClientRect();
   sizeWaveCanvas(coverFlowWave, width, height, Math.min(2, Math.sqrt(3_200_000 / (width * height))));
@@ -1924,26 +1925,35 @@ function carryRhythmToEqualizer() {
   rhythmHandoff = {
     from, to, start, layerWidth: width, layerHeight: height, scrollY: window.scrollY, sourceCanvas,
   };
-  renderRhythmHandoff(start, 0);
+  renderRhythmHandoff(start);
   scheduleSignalFrame();
 }
 
-function renderRhythmHandoff(now, elapsed) {
+function renderRhythmHandoff(now) {
   const handoff = rhythmHandoff;
   const { from, to, start, layerWidth, layerHeight, scrollY, sourceCanvas } = handoff;
-  const age = now - start;
-  if (age >= waveTravelDuration + waveSettleDuration) {
+  const progress = clamp((now - start) / waveTravelDuration, 0, 1);
+  if (progress === 1) {
     finishRhythmHandoff(true);
     return;
   }
 
-  const move = smoothStep(clamp(age / waveTravelDuration, 0, 1));
-  const settle = clamp((age - waveTravelDuration) / waveSettleDuration, 0, 1);
-  const blend = smoothStep(settle);
+  if (progress >= .64 && rhythmScreen.dataset.waveInFlight === "travel") {
+    rhythmScreen.dataset.waveInFlight = "landing";
+    rhythmInterface.forEach((part, index) => part.animate([
+      { opacity: 0, translate: "0 7px" },
+      { opacity: 1, translate: "0 0" },
+    ], { delay: index * 18, duration: 225, easing: "cubic-bezier(.22, .61, .36, 1)", fill: "backwards" }));
+  }
+
+  const move = 1 - (1 - progress) ** 2.5;
+  const blend = smoothStep(clamp((progress - .12) / .84, 0, 1));
   const width = mix(from.width, to.width, move);
-  const height = mix(from.height, to.height, move);
+  const plannedHeight = mix(from.height, to.height, move);
+  const landing = clamp((progress - .68) / .32, 0, 1);
+  const height = plannedHeight * (1 + .035 * Math.sin(Math.PI * landing));
   const x = mix(from.left, to.left, move);
-  const y = mix(from.top, to.top + scrollY - window.scrollY, move);
+  const y = mix(from.top, to.top + scrollY - window.scrollY, move) - (height - plannedHeight) * rhythmWaveBaseline;
   const drawing = clearWave(coverFlowWave, layerWidth, layerHeight);
   if (!drawing) return;
   const { ctx } = drawing;
@@ -1954,7 +1964,6 @@ function renderRhythmHandoff(now, elapsed) {
   ctx.drawImage(sourceCanvas, 0, 0, sourceCanvas.width, sourceCanvas.height * sourceFraction,
     x, sourceY, width, height * sourceFraction);
   if (blend > 0) {
-    renderRhythmWave(elapsed, true);
     ctx.globalAlpha = blend;
     ctx.drawImage(rhythmCanvas, x, y, width, height);
   }
@@ -1963,13 +1972,14 @@ function renderRhythmHandoff(now, elapsed) {
 
 function finishRhythmHandoff(reveal = false) {
   if (!rhythmHandoff) return;
+  const arriving = rhythmScreen.dataset.waveInFlight === "landing";
   rhythmHandoff = null;
   rhythmScreen.inert = false;
   renderRhythmWave(0, !motionPreference.matches);
   coverFlowWave.hidden = true;
   delete rhythmScreen.dataset.waveInFlight;
   if (reveal) {
-    revealScreen(rhythmScreen, rhythmInterface);
+    revealScreen(rhythmScreen, arriving ? [] : rhythmInterface);
     startEqualizerDemo(1100);
   }
 }
