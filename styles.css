@@ -1962,7 +1962,8 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
     left: var(--budget-column-inset);
     /* budgetWaveFill paints the first 91% of the desktop canvas. */
     width: calc((var(--budget-graphic-width) - var(--budget-dial-width)) / .91);
-    max-height: var(--budget-art-height);
+    height: min(var(--budget-art-height), 39vw, 570px);
+    aspect-ratio: auto;
   }
   .budget-dial {
     position: absolute;
