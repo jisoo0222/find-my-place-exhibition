@@ -315,7 +315,7 @@ body[data-experience-cursor]:not(:has(dialog[open])) :is(.studio-header, .screen
 .cover-frame {
   position: relative;
   z-index: 1;
-  width: min(100%, calc(var(--screen-height) * 16 / 9));
+  width: 100%;
   container-type: inline-size;
   pointer-events: none;
 }
@@ -330,13 +330,21 @@ body[data-experience-cursor]:not(:has(dialog[open])) :is(.studio-header, .screen
   pointer-events: none;
   animation: cover-breathe 4.4s ease-in-out infinite;
 }
+@media (min-width: 641px) and (orientation: landscape) {
+  .cover-visual > .cover-signal {
+    --wave-height: min(calc((100vw + 16px) * 608 / 1920), calc(var(--screen-height) * .62));
+    inset-inline: -8px;
+    width: auto;
+    translate: none;
+  }
+}
 .cover-signal img {
   position: absolute;
   left: 0;
   width: 100%;
   height: var(--wave-height);
 }
-/* Overlap the mirrored edges to cover rounding during scaling at fractional zoom. */
+/* Overlap the mirrored edges so subpixel rounding cannot expose a seam. */
 .cover-signal img:first-of-type { bottom: -1px; }
 .cover-signal img:last-child { top: -1px; scale: 1 -1; }
 .opening-wave-canvas {
@@ -357,7 +365,7 @@ body[data-experience-cursor]:not(:has(dialog[open])) :is(.studio-header, .screen
   72% { scale: 1 .89; }
 }
 .cover-content {
-  --cover-u: calc(100cqw / 1920);
+  --cover-u: calc(min(100cqw, var(--screen-height) * 16 / 9) / 1920);
   position: relative;
   padding-inline: 16px;
   text-align: center;
@@ -2005,7 +2013,6 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
 }
 @media (orientation: portrait), (max-width: 520px) {
   :root { --opening-wave-axis: calc(var(--screen-height) / 2); }
-  .cover-frame { width: 100%; }
   .cover-signal {
     --portrait-wave-width: clamp(100cqw, 165cqw, 1540px);
     --wave-height: calc(var(--portrait-wave-width) * 608 / 1920);
