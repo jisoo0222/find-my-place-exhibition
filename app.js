@@ -291,7 +291,7 @@ weightBox.innerHTML = categories.map(({ label, colors }) => `
   <label class="weight" style="--gradient:${gradient(colors)};--slider-ink:${colors[1]}">
     <span class="weight-title">${label}</span>
     <span class="weight-slider">
-      <input type="range" min="0" max="100" aria-label="${label} 비중">
+      <input type="range" min="0" max="100" aria-label="${label} 비중" aria-orientation="vertical">
       <span class="weight-track" aria-hidden="true"><i></i></span>
       <span class="weight-marks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       <span class="weight-thumb" aria-hidden="true"></span>
@@ -342,7 +342,32 @@ weightBox.addEventListener("pointerdown", stopEqualizerDemo);
 weightBox.addEventListener("focusin", stopEqualizerDemo);
 weightBox.addEventListener("keydown", stopEqualizerDemo);
 weightRows.forEach((row, i) => {
-  $("input", row).addEventListener("input", (event) => {
+  const input = $("input", row);
+  const thumb = $(".weight-thumb", row);
+
+  function dragWeight(event) {
+    if (!input.hasPointerCapture(event.pointerId)) return;
+    const track = input.getBoundingClientRect();
+    const thumbHeight = thumb.getBoundingClientRect().height;
+    const travel = track.height - thumbHeight;
+    if (travel <= 0) return;
+    const ratio = (track.bottom - thumbHeight / 2 - event.clientY) / travel;
+    const value = Math.round(100 * clamp(ratio, 0, 1));
+    if (value === input.valueAsNumber) return;
+    input.valueAsNumber = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  input.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    event.preventDefault();
+    input.focus({ preventScroll: true });
+    input.setPointerCapture(event.pointerId);
+    dragWeight(event);
+  });
+  input.addEventListener("pointermove", dragWeight);
+  input.addEventListener("pointerup", dragWeight);
+  input.addEventListener("input", (event) => {
     stopEqualizerDemo();
     const value = Number(event.target.value);
     if (value === shares[i]) return;

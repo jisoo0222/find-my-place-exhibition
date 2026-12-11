@@ -825,11 +825,10 @@ body[data-screen="rhythm"]:has(.rhythm[data-equalizer-demo]) > .studio-header { 
   writing-mode: vertical-lr;
   direction: rtl;
   margin: 0;
-  background: transparent;
+  opacity: 0;
   cursor: ns-resize;
+  touch-action: none;
 }
-.weight-slider input::-webkit-slider-thumb { appearance: none; width: var(--thumb-size); height: var(--thumb-size); border: 0; background: transparent; }
-.weight-slider input::-moz-range-thumb { width: var(--thumb-size); height: var(--thumb-size); border: 0; background: transparent; }
 .weight:not(:focus-within) .weight-track i { transition: height 125ms ease-out; }
 .weight:not(:focus-within) .weight-thumb { transition: bottom 125ms ease-out; }
 .weight-thumb {
@@ -848,6 +847,7 @@ body[data-screen="rhythm"]:has(.rhythm[data-equalizer-demo]) > .studio-header { 
   box-shadow: 0 1px 4px #242b3b48;
 }
 .weight-thumb::after { content: ""; width: 42%; height: 5px; border-block: 1px solid white; }
+.weight-slider input:focus-visible ~ .weight-thumb { outline: 2px solid var(--ink); outline-offset: 2px; }
 .allocation { margin-top: clamp(21px, 3.1svh, 32px); font: 400 calc(43 * var(--u)) / 1.1 var(--numbers); font-variant-numeric: tabular-nums; }
 .rhythm-wave {
   position: relative;
@@ -1950,9 +1950,9 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
     --budget-column-inset: max(var(--gutter), calc((100% - var(--wide-page-max)) / 2));
     --budget-graphic-width: min(calc(100% - 2 * var(--gutter)), var(--wide-page-max));
     --budget-column-space: calc(var(--budget-graphic-width) - clamp(28px, 4vw, 72px));
-    --budget-wave-width: calc(var(--budget-column-space) * .60);
     --budget-top-clearance: clamp(136px, 26svh, 224px);
     --budget-art-height: max(100px, min(52svh, calc(2 * (var(--opening-wave-axis) - var(--budget-top-clearance)))));
+    --budget-dial-width: min(calc(var(--budget-column-space) * .40), 520px, calc(var(--budget-art-height) * 619.429 / 542));
     padding-top: clamp(62px, 10svh, calc(117 * var(--u)));
   }
   .budget-screen > :is(.page-heading, .budget-layout, .budget-actions) { width: var(--budget-graphic-width); }
@@ -1960,14 +1960,15 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
   .budget-layout { margin-top: 0; padding: 0; }
   .budget-wave {
     left: var(--budget-column-inset);
-    width: var(--budget-wave-width);
+    /* budgetWaveFill paints the first 91% of the desktop canvas. */
+    width: calc((var(--budget-graphic-width) - var(--budget-dial-width)) / .91);
     max-height: var(--budget-art-height);
   }
   .budget-dial {
     position: absolute;
     top: var(--opening-wave-axis);
     right: var(--budget-column-inset);
-    width: min(calc(var(--budget-column-space) * .40), 520px, calc(var(--budget-art-height) * 619.429 / 542));
+    width: var(--budget-dial-width);
     translate: 0 -50%;
     container-type: inline-size;
   }
@@ -2028,6 +2029,8 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
 }
 
 @media (max-width: 640px), (orientation: landscape) and (max-width: 960px) and (max-height: 500px) and (pointer: coarse) {
+  * { scrollbar-width: none; }
+  *::-webkit-scrollbar { display: none; }
   :root {
     --gutter: clamp(16px, 4.6vw, 24px);
     --phone-section-gap: 28px;
@@ -2104,7 +2107,7 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
     white-space: normal;
     word-break: keep-all;
   }
-  .weight-slider { width: 44px; height: clamp(125px, 23svh, 178px); margin-top: 8px; }
+  .weight-slider { width: min(100%, 44px); height: clamp(125px, 23svh, 178px); margin-top: 8px; }
   .allocation { margin-top: 10px; font-size: clamp(22px, 6vw, 29px); }
   .weight-controls { gap: 8px; }
   .rhythm-wave { flex: 0 0 clamp(62px, 18vw, 100px); margin-top: 0; }
@@ -2259,6 +2262,15 @@ body:has(.directory-comparison[open]) { overflow: hidden; }
   .card-housing strong { letter-spacing: -.025em; }
   .card-housing .number { font-size: 1.12em; }
   .back-metrics { line-height: 1.18; }
+}
+
+@media (max-width: 640px) and (max-height: 720px) and (orientation: portrait) {
+  .screen.rhythm { --phone-block-gap: 10px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .rhythm .tone-preview .tone-art { height: clamp(62px, 12svh, 86px); }
+  .rhythm .weights { padding-top: 4px; }
+  .rhythm .weight-title { min-height: 34px; }
+  .rhythm .weight-slider { height: clamp(92px, 17svh, 122px); }
+  .rhythm .rhythm-wave { flex-basis: clamp(44px, 8svh, 60px); }
 }
 
 @media (orientation: landscape) and (max-width: 960px) and (max-height: 500px) and (pointer: coarse) {
