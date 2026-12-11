@@ -11,13 +11,14 @@
   --exhibit-type-pill: calc(clamp(20px, 2.223vw, 32px) * var(--desktop-design-scale));
   --exhibit-type-card: calc(clamp(22px, 2.5vw, 36px) * var(--desktop-design-scale));
   --exhibit-type-title: calc(clamp(27px, 3.334vw, 48px) * var(--desktop-design-scale));
-  --exhibit-width: 100cqw;
+  --exhibit-width: calc(100 * var(--container-inline-unit));
   --exhibit-content-max: 1440px;
   --exhibit-pad: clamp(16px, 4.5vw, 80px);
   --exhibit-space: clamp(64px, 8vw, 145px);
   background: var(--exhibit-paper);
   color: var(--exhibit-ink);
   container-type: inline-size;
+  overflow: hidden;
   overflow: clip;
 }
 
@@ -179,6 +180,7 @@
   background: linear-gradient(#283b52 0 calc(100% - var(--criteria-curve)), transparent 0);
   color: #fff;
   text-align: center;
+  overflow: hidden;
   overflow: clip;
 }
 .exhibit-criteria-shape { position: absolute; inset: auto 0 0; z-index: -1; }
@@ -295,6 +297,7 @@
 .exhibit-monitor-feature {
   position: relative;
   isolation: isolate;
+  overflow: hidden;
   overflow: clip;
   padding: clamp(45px, 6vw, 108px) var(--exhibit-pad) 0;
   text-align: center;
@@ -337,6 +340,7 @@
   background: linear-gradient(180deg, var(--exhibit-paper), var(--exhibit-ink) clamp(100px, 17vw, 340px));
   color: #fff;
   border-radius: 0 0 clamp(16px, 2vw, 42px) clamp(16px, 2vw, 42px);
+  overflow: hidden;
   overflow: clip;
 }
 .exhibit-result {
@@ -461,7 +465,7 @@
     position: fixed;
     inset: 0;
     width: 100%;
-    height: 100dvh;
+    height: var(--dynamic-screen-height);
     max-width: none;
     max-height: none;
     margin: 0;
@@ -495,7 +499,7 @@
   }
   .exhibit-preview-actions button:disabled { opacity: .44; }
   .exhibit-preview-scroller { overflow: auto; overscroll-behavior: contain; }
-  .exhibit-preview-sheet { position: relative; margin-inline: auto; overflow: clip; }
+  .exhibit-preview-sheet { position: relative; margin-inline: auto; overflow: hidden; overflow: clip; }
   .exhibit-preview-sheet[data-preview-art="criteria"] { background: #283b52; }
   .exhibit-preview-sheet:is([data-preview-art="conversation"], [data-preview-art="resultScreen"]) { background: var(--exhibit-ink); }
   .exhibit-preview-actions {
