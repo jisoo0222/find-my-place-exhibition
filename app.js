@@ -659,14 +659,15 @@ function renderOpeningWave(canvas, now, animate = !motionPreference.matches, for
   canvas.parentElement.toggleAttribute("data-beat", true);
 }
 
-function paintPreviewColors(ctx, width, height) {
+function paintPreviewColors(ctx, width, height, settled = false) {
   const span = width / categories.length;
   ctx.save();
   ctx.globalCompositeOperation = "source-atop";
-  previewLevels.forEach((level, i) => {
+  previewLevels.forEach((previewLevel, i) => {
+    const level = settled ? 1 : previewLevel;
     if (level < .01) return;
     const center = introPeaks[i] * width;
-    const beat = previewBeats[i];
+    const beat = settled ? 0 : previewBeats[i];
     const radius = span * (.27 + .43 * level + .12 * beat);
     const [light, base] = categories[i].colors;
     const color = beat ? tint(base, light, .3 * beat) : base;
@@ -816,70 +817,59 @@ function renderBudgetWave(phase, intensity = budgetIntensity) {
   lastBudgetFrame = { width: drawing.width, height: drawing.height, intensity };
 }
 
-function paintRhythmWave({ ctx, width, height }, elapsed, animate, weights = shares, handoff) {
-  const opacity = ctx.globalAlpha;
-  const form = handoff?.form ?? 1;
+function paintRhythmWave({ ctx, width, height }, elapsed, animate, weights) {
   displayedShares = displayedShares.map((value, i) => {
     const target = weights[i];
     if (!animate || Math.abs(value - target) < .12) return target;
     const responseTime = target > value ? 38 : 82;
     return mix(value, target, 1 - Math.exp(-elapsed / responseTime));
   });
-  const amplitudes = displayedShares.map((value) => {
-    const share = value / 100;
-    return share ** .8 * (.68 + .32 * share);
-  });
-  const strength = height * (.83 + budgetIntensity * .15);
-  const paint = waveGradient(ctx, 0, width, spectrumColorStops(equalizerInks));
-  const count = Math.max(42, Math.round(width / 5.8));
-  const base = width / count * .31;
-  const mid = width / count * .18;
+  const strength = height * (.82 + budgetIntensity * .15);
+  const artwork = (introBudgetFrame?.budget === budget ? introBudgetFrame.canvas : null) ?? introArt ?? openingArt;
+  const center = height / 2;
+  if (artwork) {
+    const amplitudes = displayedShares.map((share) => .10 + .90 * (share / 100) ** .56);
+    const bandWidth = width / openingWaveBands;
+    const sourceBand = artwork.width / openingWaveBands;
+    for (let i = 0; i < openingWaveBands; i++) {
+      const position = (i + .5) / openingWaveBands;
+      const channel = clamp(position * categories.length - .5, 0, amplitudes.length - 1);
+      const first = Math.floor(channel);
+      const next = Math.min(first + 1, amplitudes.length - 1);
+      const gain = mix(amplitudes[first], amplitudes[next], smoothStep(channel - first));
+      const swell = animate ? 1 + .075 * travelingWave(position, signalPhase) : 1;
+      const span = Math.min(height * .98, strength * gain * swell);
+      ctx.drawImage(artwork, sourceBand * i, 0, sourceBand, artwork.height,
+        bandWidth * i, center - span / 2, bandWidth, span);
+    }
+    paintPreviewColors(ctx, width, height, true);
+    return;
+  }
+
+  const amplitudes = displayedShares.map((share) => (share / 100) ** .56);
+  const count = Math.max(52, Math.round(width / 4));
+  const halfBar = width / count * .23;
   ctx.beginPath();
   for (let j = 0; j < count; j++) {
     const t = (j + .5) / count;
     const envelope = sampleWave(t * graphWidth, amplitudes, "profile", strength);
-    const swell = animate ? 1 + .085 * travelingWave(t, signalPhase) : 1;
-    const bar = Math.min(height * .98, envelope * swell);
-    const outline = handoff?.outline?.[Math.floor(t * openingWaveBands)];
-    const top = outline ? mix(clamp(outline.center - outline.span / 2, 0, 1) * height, height - bar, form) : height - bar;
-    const bottom = outline ? mix(clamp(outline.center + outline.span / 2, 0, 1) * height, height, form) : height;
-    if (bottom - top < .35) continue;
+    const swell = animate ? 1 + .075 * travelingWave(t, signalPhase) : 1;
+    const halfSpan = Math.min(height * .49, envelope * swell / 2);
+    if (halfSpan < .18) continue;
     const x = width * t;
-    const waist = mix(top, bottom, .47);
-    const foot = base * mix(.13, 1, form);
-    ctx.moveTo(x, top);
-    ctx.quadraticCurveTo(x + mid, waist, x + foot, bottom);
-    ctx.lineTo(x - foot, bottom);
-    ctx.quadraticCurveTo(x - mid, waist, x, top);
+    ctx.moveTo(x, center - halfSpan);
+    ctx.lineTo(x + halfBar, center);
+    ctx.lineTo(x, center + halfSpan);
+    ctx.lineTo(x - halfBar, center);
     ctx.closePath();
   }
-
-  ctx.save();
-  ctx.fillStyle = paint;
+  ctx.fillStyle = waveGradient(ctx, 0, width, spectrumColorStops(equalizerInks));
   ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  const verticalFade = ctx.createLinearGradient(0, 0, 0, height);
-  verticalFade.addColorStop(0, `rgba(0, 0, 0, ${mix(1, .58, form)})`);
-  verticalFade.addColorStop(.6, `rgba(0, 0, 0, ${mix(1, .78, form)})`);
-  verticalFade.addColorStop(1, "#000");
-  ctx.globalCompositeOperation = "destination-in";
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = verticalFade;
-  ctx.fillRect(0, 0, width, height);
-  ctx.restore();
-
-  ctx.save();
-  ctx.fillStyle = paint;
-  ctx.globalAlpha = .62 * opacity * form;
-  ctx.fillRect(0, height - 1, width, 1);
-  ctx.restore();
 }
 
-function renderRhythmWave(elapsed, animate, weights = shares, handoff) {
+function renderRhythmWave(elapsed, animate, weights = shares) {
   const drawing = waveDrawing(rhythmCanvas);
-  if (drawing) paintRhythmWave(drawing, elapsed, animate, weights, handoff);
+  if (drawing) paintRhythmWave(drawing, elapsed, animate, weights);
 }
 const waveSize = new ResizeObserver(scheduleSignalFrame);
 waveSize.observe(budgetCanvas.parentElement);
@@ -1922,13 +1912,6 @@ function carryRhythmToEqualizer() {
     return;
   }
   if (!fromIntro) renderBudgetWave(signalPhase);
-  const sample = document.createElement("canvas");
-  sample.width = openingWaveBands;
-  sample.height = 96;
-  const sampleContext = sample.getContext("2d");
-  sampleContext?.drawImage(sourceCanvas, 0, 0, sample.width, sample.height);
-  const outline = sampleContext ? measureWaveOutline(sampleContext, sample.width, sample.height) : openingOutline;
-
   rhythmScreen.dataset.waveInFlight = "travel";
   showScreen("rhythm", false);
   rhythmScreen.inert = true;
@@ -1939,7 +1922,7 @@ function carryRhythmToEqualizer() {
   sizeWaveCanvas(coverFlowWave, width, height, Math.min(2, Math.sqrt(3_200_000 / (width * height))));
   const start = performance.now();
   rhythmHandoff = {
-    from, to, start, layerWidth: width, layerHeight: height, scrollY: window.scrollY, sourceCanvas, outline,
+    from, to, start, layerWidth: width, layerHeight: height, scrollY: window.scrollY, sourceCanvas,
   };
   renderRhythmHandoff(start, 0);
   scheduleSignalFrame();
@@ -1947,7 +1930,7 @@ function carryRhythmToEqualizer() {
 
 function renderRhythmHandoff(now, elapsed) {
   const handoff = rhythmHandoff;
-  const { from, to, start, layerWidth, layerHeight, scrollY, sourceCanvas, outline } = handoff;
+  const { from, to, start, layerWidth, layerHeight, scrollY, sourceCanvas } = handoff;
   const age = now - start;
   if (age >= waveTravelDuration + waveSettleDuration) {
     finishRhythmHandoff(true);
@@ -1956,8 +1939,7 @@ function renderRhythmHandoff(now, elapsed) {
 
   const move = smoothStep(clamp(age / waveTravelDuration, 0, 1));
   const settle = clamp((age - waveTravelDuration) / waveSettleDuration, 0, 1);
-  const form = smoothStep(settle);
-  const blend = smoothStep(clamp(settle * 2, 0, 1));
+  const blend = smoothStep(settle);
   const width = mix(from.width, to.width, move);
   const height = mix(from.height, to.height, move);
   const x = mix(from.left, to.left, move);
@@ -1969,7 +1951,7 @@ function renderRhythmHandoff(now, elapsed) {
   ctx.globalAlpha = 1 - blend;
   ctx.drawImage(sourceCanvas, x, y, width, height);
   if (blend > 0) {
-    renderRhythmWave(elapsed, true, shares, { outline, form });
+    renderRhythmWave(elapsed, true);
     ctx.globalAlpha = blend;
     ctx.drawImage(rhythmCanvas, x, y, width, height);
   }
