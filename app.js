@@ -410,6 +410,7 @@ const coverTempo = .8;
 const openingWaveBands = 192;
 const coverPeaks = [.61, .82, 1, .74, .58];
 const equalizerInks = categories.map(({ colors }, i) => colors[i === 0 ? 2 : 1]);
+const rhythmWaveBaseline = .94;
 const budgetWaveStops = [
   [0, "#3c435300"], [.13, "#59647780"], [.57, "#465269a3"], [.88, "#59647780"], [1, "#34394900"],
 ];
@@ -826,7 +827,7 @@ function paintRhythmWave({ ctx, width, height }, elapsed, animate, weights) {
   });
   const strength = height * (.82 + budgetIntensity * .15);
   const artwork = (introBudgetFrame?.budget === budget ? introBudgetFrame.canvas : null) ?? introArt ?? openingArt;
-  const center = height / 2;
+  const baseline = height * rhythmWaveBaseline;
   if (artwork) {
     const amplitudes = displayedShares.map((share) => .10 + .90 * (share / 100) ** .56);
     const bandWidth = width / openingWaveBands;
@@ -838,9 +839,9 @@ function paintRhythmWave({ ctx, width, height }, elapsed, animate, weights) {
       const next = Math.min(first + 1, amplitudes.length - 1);
       const gain = mix(amplitudes[first], amplitudes[next], smoothStep(channel - first));
       const swell = animate ? 1 + .075 * travelingWave(position, signalPhase) : 1;
-      const span = Math.min(height * .98, strength * gain * swell);
-      ctx.drawImage(artwork, sourceBand * i, 0, sourceBand, artwork.height,
-        bandWidth * i, center - span / 2, bandWidth, span);
+      const span = Math.min(baseline, strength * gain * swell);
+      ctx.drawImage(artwork, sourceBand * i, 0, sourceBand, artwork.height / 2,
+        bandWidth * i, baseline - span, bandWidth, span);
     }
     paintPreviewColors(ctx, width, height, true);
     return;
@@ -854,13 +855,12 @@ function paintRhythmWave({ ctx, width, height }, elapsed, animate, weights) {
     const t = (j + .5) / count;
     const envelope = sampleWave(t * graphWidth, amplitudes, "profile", strength);
     const swell = animate ? 1 + .075 * travelingWave(t, signalPhase) : 1;
-    const halfSpan = Math.min(height * .49, envelope * swell / 2);
-    if (halfSpan < .18) continue;
+    const span = Math.min(baseline, envelope * swell);
+    if (span < .35) continue;
     const x = width * t;
-    ctx.moveTo(x, center - halfSpan);
-    ctx.lineTo(x + halfBar, center);
-    ctx.lineTo(x, center + halfSpan);
-    ctx.lineTo(x - halfBar, center);
+    ctx.moveTo(x, baseline - span);
+    ctx.lineTo(x + halfBar, baseline);
+    ctx.lineTo(x - halfBar, baseline);
     ctx.closePath();
   }
   ctx.fillStyle = waveGradient(ctx, 0, width, spectrumColorStops(equalizerInks));
@@ -1949,7 +1949,10 @@ function renderRhythmHandoff(now, elapsed) {
   const { ctx } = drawing;
   ctx.save();
   ctx.globalAlpha = 1 - blend;
-  ctx.drawImage(sourceCanvas, x, y, width, height);
+  const sourceFraction = 1 - blend / 2;
+  const sourceY = y + (rhythmWaveBaseline - .5) * height * blend;
+  ctx.drawImage(sourceCanvas, 0, 0, sourceCanvas.width, sourceCanvas.height * sourceFraction,
+    x, sourceY, width, height * sourceFraction);
   if (blend > 0) {
     renderRhythmWave(elapsed, true);
     ctx.globalAlpha = blend;
