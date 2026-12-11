@@ -327,6 +327,8 @@
 }
 .exhibit-color-board { border-radius: clamp(14px, 1.7vw, 34px); background: #fff; }
 .exhibit-steps figure { margin-top: clamp(30px, 4vw, 70px); }
+.exhibit-steps .exhibit-art,
+.exhibit-result-body .exhibit-art { border-radius: clamp(8px, 1vw, 15px); }
 .exhibit-steps section + section { margin-top: var(--exhibit-space); }
 .exhibit-interface { padding-bottom: 0; }
 .exhibit-deep {
