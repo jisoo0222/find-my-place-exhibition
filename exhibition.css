@@ -52,6 +52,7 @@
   overflow: hidden;
   container-type: inline-size;
 }
+.exhibit-image { width: 100%; height: auto; }
 .exhibit-drawing {
   position: absolute;
   top: calc(var(--illustration-y) * var(--illustration-scale, 1));

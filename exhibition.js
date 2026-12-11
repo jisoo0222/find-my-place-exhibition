@@ -1,12 +1,28 @@
 const artwork = document.querySelectorAll("[data-illustration]");
 
-function exhibitDrawing({ x, y, html }) {
+function exhibitDrawing({ x, y, width, height, html, src }) {
+  if (src) {
+    const image = document.createElement("img");
+    image.className = "exhibit-image";
+    image.width = width;
+    image.height = height;
+    image.alt = "";
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.src = src;
+    return image;
+  }
+
   const drawing = document.createElement("div");
   drawing.className = "exhibit-drawing";
   drawing.inert = true;
   drawing.setAttribute("aria-hidden", "true");
   drawing.style.setProperty("--illustration-x", `${-x}px`);
   drawing.style.setProperty("--illustration-y", `${-y}px`);
+  if (x === 0 && y === 0) {
+    drawing.style.width = `${width}px`;
+    drawing.style.height = `${height}px`;
+  }
   drawing.innerHTML = html;
   return drawing;
 }
@@ -22,10 +38,11 @@ const artworkVisibility = new IntersectionObserver((entries, observer) => {
   for (const { target, isIntersecting } of entries) {
     if (!isIntersecting) continue;
     const illustration = exhibitionIllustrations[target.dataset.illustration];
-    const { width } = illustration;
-    target.style.setProperty("--illustration-scale", target.clientWidth / width);
+    if (!illustration.src) {
+      target.style.setProperty("--illustration-scale", target.clientWidth / illustration.width);
+      artworkResize.observe(target);
+    }
     target.append(exhibitDrawing(illustration));
-    artworkResize.observe(target);
     observer.unobserve(target);
   }
 }, { rootMargin: "360px" });
@@ -119,7 +136,7 @@ function updateExhibitPreviews() {
       illustration = exhibitionIllustrations[art];
       sheet.dataset.previewArt = art;
       sheet.replaceChildren(exhibitDrawing(illustration));
-      sheet.querySelectorAll("img[loading='lazy']").forEach((img) => { img.loading = "eager"; });
+      sheet.querySelectorAll("img").forEach((img) => { img.loading = "eager"; });
       exhibitPreview.showModal();
       setPreviewScale(Math.min(.85, 1280 / illustration.width), "center");
     });

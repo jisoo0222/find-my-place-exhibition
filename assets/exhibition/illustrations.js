@@ -106,25 +106,19 @@ const exhibitionIllustrations = {
     "html": "<div style=\"position:absolute;left:71px;top:177px;width:953px;height:536px;overflow:hidden\"><img src=\"assets/exhibition/current/cover.webp\" width=\"953\" height=\"536\" alt=\"\" loading=\"lazy\" decoding=\"async\"></div><img src=\"assets/exhibition/41d50dab4153.png\" width=\"1095\" height=\"1095\" alt=\"\" loading=\"lazy\" decoding=\"async\" style=\"position:absolute;inset:0 auto auto 0\">"
   },
   "waveSystem": {
-    "x": 0,
-    "y": 0,
     "width": 1440,
     "height": 771,
-    "html": "<img src=\"assets/exhibition/current/wave-form.webp\" width=\"1440\" height=\"771\" alt=\"\" loading=\"lazy\" decoding=\"async\">"
+    "src": "assets/exhibition/current/wave-form.webp"
   },
   "districtCards": {
-    "x": 0,
-    "y": 0,
     "width": 1440,
     "height": 989,
-    "html": "<img src=\"assets/exhibition/current/district-cards.webp\" width=\"1440\" height=\"989\" alt=\"\" loading=\"lazy\" decoding=\"async\">"
+    "src": "assets/exhibition/current/district-cards.webp"
   },
   "colorSystem": {
-    "x": 0,
-    "y": 0,
     "width": 1440,
     "height": 687,
-    "html": "<img src=\"assets/exhibition/current/color-system.webp\" width=\"1440\" height=\"687\" alt=\"\" loading=\"lazy\" decoding=\"async\">"
+    "src": "assets/exhibition/current/color-system.webp"
   },
   "monitorInterface": {
     "x": 0,
@@ -134,25 +128,19 @@ const exhibitionIllustrations = {
     "html": "<div style=\"position:absolute;left:71px;top:177px;width:953px;height:536px;overflow:hidden\"><img src=\"assets/exhibition/current/cover.webp\" width=\"953\" height=\"536\" alt=\"\" loading=\"lazy\" decoding=\"async\"></div><img src=\"assets/exhibition/41d50dab4153.png\" width=\"1095\" height=\"1095\" alt=\"\" loading=\"lazy\" decoding=\"async\" style=\"position:absolute;inset:0 auto auto 0\">"
   },
   "budgetScreen": {
-    "x": 0,
-    "y": 0,
     "width": 1440,
     "height": 900,
-    "html": "<img src=\"assets/exhibition/current/budget.webp\" width=\"1440\" height=\"900\" alt=\"\" loading=\"lazy\" decoding=\"async\">"
+    "src": "assets/exhibition/current/budget.webp"
   },
   "equalizerScreen": {
-    "x": 0,
-    "y": 0,
     "width": 1440,
     "height": 900,
-    "html": "<img src=\"assets/exhibition/current/equalizer.webp\" width=\"1440\" height=\"900\" alt=\"\" loading=\"lazy\" decoding=\"async\">"
+    "src": "assets/exhibition/current/equalizer.webp"
   },
   "recommendationScreen": {
-    "x": 0,
-    "y": 0,
     "width": 1440,
     "height": 900,
-    "html": "<img src=\"assets/exhibition/current/recommendations.webp\" width=\"1440\" height=\"900\" alt=\"\" loading=\"lazy\" decoding=\"async\">"
+    "src": "assets/exhibition/current/recommendations.webp"
   },
   "resultWave": {
     "x": -42,
@@ -162,18 +150,14 @@ const exhibitionIllustrations = {
     "html": "<div style=\"position:absolute;left:-42px;top:23088.634765625px;width:2004.0003662109375px;height:518.3546752929688px\"><div class=\"relative size-full\" data-node-id=\"1628:22317\" data-name=\"PinkBars\"><img loading=\"lazy\" decoding=\"async\" alt=\"\" class=\"absolute block inset-0 max-w-none size-full\" src=\"assets/exhibition/4b50a71083f2.svg\"/></div></div><div style=\"position:absolute;left:-42px;top:23606.986083984375px;width:2004.0003662109375px;height:258.140869140625px;transform:scaleY(-1)\"><div class=\"relative size-full\" data-node-id=\"1629:3962\" data-name=\"PinkBars\"><img loading=\"lazy\" decoding=\"async\" alt=\"\" class=\"absolute block inset-0 max-w-none size-full\" src=\"assets/exhibition/a47076ee2946.svg\"/></div></div>"
   },
   "resultScreen": {
-    "x": 0,
-    "y": 0,
     "width": 1440,
-    "height": 1950,
-    "html": "<img src=\"assets/exhibition/current/sound-check.webp\" width=\"1440\" height=\"1950\" alt=\"\" loading=\"lazy\" decoding=\"async\">"
+    "height": 2000,
+    "src": "assets/exhibition/current/sound-check.webp"
   },
   "directoryScreen": {
-    "x": 0,
-    "y": 0,
     "width": 1440,
     "height": 1943,
-    "html": "<img src=\"assets/exhibition/current/districts.webp\" width=\"1440\" height=\"1943\" alt=\"\" loading=\"lazy\" decoding=\"async\">"
+    "src": "assets/exhibition/current/districts.webp"
   },
   "footerWave": {
     "x": -42,
